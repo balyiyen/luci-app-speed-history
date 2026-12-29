@@ -1,0 +1,798 @@
+<%#
+ SPDX-License-Identifier: MIT
+ Speed History - main view
+-%>
+<%+header%>
+
+<style>
+#sh_page { max-width: 1100px; }
+#sh_page .sh-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+#sh_page .sh-lang { display: inline-flex; border: 1px solid rgba(127,127,127,.4); border-radius: 8px; overflow: hidden; }
+#sh_page .sh-lang button {
+    background: transparent; border: 0; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; opacity: .6; color: inherit;
+}
+#sh_page .sh-lang button.on { background: rgba(52,152,219,.18); opacity: 1; font-weight: 700; }
+#sh_page .sh-spacer { flex: 1; }
+#sh_page .sh-daynav { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#sh_page .sh-daynav button {
+    background: transparent; border: 1px solid rgba(127,127,127,.4); border-radius: 7px;
+    padding: 4px 9px; font: inherit; font-size: 13px; cursor: pointer; color: inherit;
+}
+#sh_page .sh-daynav button:disabled { opacity: .35; cursor: not-allowed; }
+#sh_page .sh-daynav select {
+    border: 1px solid rgba(127,127,127,.4); border-radius: 7px; padding: 5px 8px;
+    background: transparent; color: inherit; font: inherit; font-size: 12px; max-width: 230px;
+}
+#sh_page .sh-daynav select option { color: #222; background: #fff; }
+#sh_page .sh-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; opacity: .82; margin: 2px 0 12px; }
+#sh_page .sh-dot { width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; display: inline-block; flex: 0 0 auto; }
+#sh_page .sh-dot.on { background: #27ae60; }
+#sh_page .sh-warn { color: #e67e22; font-weight: 600; }
+#sh_page .sh-err { color: #e74c3c; font-weight: 600; }
+#sh_page .sh-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px; }
+#sh_page .sh-kpi { border: 1px solid rgba(127,127,127,.28); border-radius: 10px; padding: 12px; background: rgba(127,127,127,.05); }
+#sh_page .sh-kpi .k { font-size: 10px; letter-spacing: .5px; text-transform: uppercase; opacity: .68; display: flex; align-items: center; gap: 6px; font-weight: 700; }
+#sh_page .sh-kpi .v { font-size: 27px; font-weight: 700; line-height: 1.15; margin: 5px 0 2px; font-variant-numeric: tabular-nums; }
+#sh_page .sh-kpi .v small { font-size: 12px; font-weight: 600; opacity: .6; margin-left: 3px; }
+#sh_page .sh-kpi .s { font-size: 11px; opacity: .68; line-height: 1.35; }
+#sh_page .sh-track { height: 7px; border-radius: 99px; background: rgba(127,127,127,.18); overflow: hidden; margin: 8px 0 5px; }
+#sh_page .sh-fill { height: 100%; border-radius: 99px; background: #3498db; }
+#sh_page .sh-fill.up { background: #27ae60; }
+#sh_page .sh-fill.near, #sh_page .sh-cfill.near { background: #e67e22; }
+#sh_page .sh-fill.full, #sh_page .sh-cfill.full { background: #e74c3c; }
+#sh_page .sh-sq { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: 0 0 auto; }
+#sh_page .sh-sq.down, #sh_page .sh-cfill { background: #3498db; }
+#sh_page .sh-sq.up { background: #27ae60; }
+#sh_page .sh-down { color: #3498db; }
+#sh_page .sh-up { color: #27ae60; }
+#sh_page .sh-note { font-size: 11px; opacity: .65; margin: 4px 0 10px; line-height: 1.45; }
+#sh_page .sh-empty { font-size: 12px; opacity: .65; padding: 8px 2px 10px; }
+#sh_page .sh-hrow { display: grid; grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; align-items: center; padding: 6px 8px; border-top: 1px solid rgba(127,127,127,.16); font-size: 12px; border-radius: 6px; }
+#sh_page .sh-hrow.sh-head { border-top: 0; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; font-weight: 700; opacity: .6; padding-top: 2px; padding-bottom: 4px; }
+#sh_page .sh-hrow.sh-head .sh-hcell { display: flex; align-items: center; gap: 6px; }
+#sh_page .sh-hrow.sh-has { cursor: default; }
+#sh_page .sh-hour { font-variant-numeric: tabular-nums; font-weight: 700; opacity: .82; font-size: 12px; }
+#sh_page .sh-cell { min-width: 0; }
+#sh_page .sh-cval { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#sh_page .sh-cval small { font-weight: 500; opacity: .62; margin-left: 4px; font-size: 11px; }
+#sh_page .sh-ctime { font-size: 10px; opacity: .55; margin-left: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#sh_page .sh-ctrack { height: 5px; border-radius: 99px; background: rgba(127,127,127,.16); overflow: hidden; margin-top: 4px; }
+#sh_page .sh-cfill { height: 100%; border-radius: 99px; background: #3498db; }
+#sh_page .sh-cfill.up { background: #27ae60; }
+#sh_page .sh-zero { opacity: .35; font-weight: 500; }
+#sh_page .sh-drow { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; align-items: center; padding: 8px; border-top: 1px solid rgba(127,127,127,.16); font-size: 12px; }
+#sh_page .sh-drow.sh-head { border-top: 0; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; font-weight: 700; opacity: .6; padding-top: 2px; padding-bottom: 4px; }
+#sh_page .sh-drow.sh-head .sh-hcell { display: flex; align-items: center; gap: 6px; }
+#sh_page .sh-dname { font-weight: 700; font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
+#sh_page .sh-dsub { font-size: 10px; opacity: .58; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+#sh_page .sh-dnum { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#sh_page .sh-dnum small { font-weight: 500; opacity: .62; margin-left: 4px; font-size: 11px; }
+#sh_page .sh-dtime { font-size: 10px; opacity: .55; display: block; margin-top: 2px; font-variant-numeric: tabular-nums; }
+#sh_page .sh-foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 11px; opacity: .75; flex-wrap: wrap; }
+#sh_page .sh-tg { text-decoration: none; border: 1px solid rgba(127,127,127,.4); border-radius: 7px; padding: 4px 9px; color: inherit; }
+#sh_page .sh-ver { margin-left: auto; font-size: 10px; opacity: .7; }
+#sh_page .sh-upd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(127,127,127,.28); font-size: 11px; }
+#sh_page .sh-updbtn { cursor: pointer; background: transparent; border: 1px solid rgba(127,127,127,.4); border-radius: 7px; padding: 4px 10px; font: inherit; font-size: 11px; color: inherit; }
+#sh_page .sh-updbtn:hover:not(:disabled) { background: rgba(127,127,127,.1); }
+#sh_page .sh-updbtn:disabled { opacity: .55; cursor: not-allowed; }
+#sh_page .sh-updbtn.has { border-color: rgba(39,174,96,.65); color: #27ae60; font-weight: 700; }
+#sh_page .sh-updbtn.has:hover:not(:disabled) { background: rgba(39,174,96,.12); }
+#sh_page .sh-updmsg { opacity: .72; }
+#sh_page .sh-updmsg.ok { color: #27ae60; opacity: 1; }
+#sh_page .sh-updmsg.err { color: #e67e22; opacity: 1; }
+#sh_page .sh-auto { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; opacity: .8; cursor: pointer; user-select: none; }
+#sh_page .sh-auto input { margin: 0; }
+@media (max-width: 560px) {
+    #sh_page .sh-spacer { display: none; }
+    #sh_page .sh-auto { margin-left: 0; }
+    #sh_page .sh-daynav { width: 100%; justify-content: space-between; }
+    #sh_page .sh-daynav select { flex: 1 1 auto; min-width: 0; max-width: none; }
+    #sh_page .sh-hrow { grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr); gap: 5px 7px; padding-left: 4px; padding-right: 4px; font-size: 11px; }
+    #sh_page .sh-cval { font-size: 11px; }
+    #sh_page .sh-ctime { display: block; margin-left: 0; }
+    #sh_page .sh-cval small, #sh_page .sh-dnum small { margin-left: 2px; }
+    #sh_page .sh-daynav select { max-width: 170px; }
+    #sh_page .sh-drow.sh-head { display: none; }
+    #sh_page .sh-drow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 10px; padding-left: 4px; padding-right: 4px; }
+    #sh_page .sh-drow > div:first-child { grid-column: 1 / -1; }
+}
+</style>
+
+<div class="cbi-map" id="sh_page">
+    <h2 name="content">Speed History <small style="font-weight:400;opacity:.65;" id="sh_sub"></small></h2>
+    <div class="cbi-map-descr" id="sh_intro"></div>
+
+    <div class="sh-bar">
+        <div class="sh-lang" role="group" aria-label="Language">
+            <button type="button" data-lang="tr">🇹🇷 TR</button>
+            <button type="button" data-lang="en">🇬🇧 EN</button>
+        </div>
+        <div class="sh-spacer"></div>
+        <div class="sh-daynav">
+            <button type="button" id="sh_prev">‹</button>
+            <select id="sh_day" aria-label="Day"></select>
+            <button type="button" id="sh_next">›</button>
+        </div>
+    </div>
+
+    <div class="sh-status" id="sh_status"></div>
+    <div class="sh-kpis" id="sh_kpis"></div>
+
+    <fieldset class="cbi-section">
+        <h3 id="sh_h_hourly"></h3>
+        <div class="sh-note" id="sh_note_hourly"></div>
+        <div id="sh_hourly"></div>
+    </fieldset>
+
+    <fieldset class="cbi-section">
+        <h3 id="sh_h_devices"></h3>
+        <div class="sh-note" id="sh_note_devices"></div>
+        <div id="sh_devices"></div>
+    </fieldset>
+
+    <div class="sh-foot">
+        <a class="sh-tg" href="https://t.me/yeb_dbm" target="_blank" rel="noopener">💬 <span id="sh_tg"></span></a>
+        <span id="sh_footnote"></span>
+        <span class="sh-ver" id="sh_ver"></span>
+    </div>
+
+    <div class="sh-upd" id="sh_upd">
+        <button type="button" class="sh-updbtn" id="sh_upd_btn"></button>
+        <span class="sh-updmsg" id="sh_upd_msg"></span>
+        <label class="sh-auto" id="sh_auto_wrap" for="sh_auto">
+            <input type="checkbox" id="sh_auto">
+            <span id="sh_auto_lbl"></span>
+        </label>
+    </div>
+</div>
+
+<script type="text/javascript">
+(function () {
+    var API = '<%=luci.dispatcher.build_url("admin", "services", "speed_history", "api")%>';
+    var TOKEN = '<%=token%>';
+    var DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+    var DICT = {
+        tr: {
+            subtitle: 'günlük hız geçmişi',
+            intro: 'Gün içinde hangi saatte hattın hangi Mbps hızına çıktığını ve hangi cihazın hangi hıza ulaştığını gösterir. Değerler {sec} saniyelik örneklerle ölçülür.',
+            hourlyTitle: 'Saatlik toplam tepe hız',
+            hourlyNote: 'Her satır, o saat içinde {iface} arayüzünde görülen en yüksek toplam hızdır; tüm cihazlar ve router’ın kendi trafiği dahildir. % = {line} Mbps hat hızına oranı.',
+            devicesTitle: 'Cihazlar',
+            devicesNote: 'LAN cihazlarının o gün ulaştığı en yüksek hız. Yalnızca IPv4 trafiği sayılır; router’ın kendi trafiği cihaz listesinde görünmez.',
+            hour: 'Saat', down: 'İndirme', up: 'Yükleme', device: 'Cihaz',
+            peakDown: 'En yüksek indirme', peakUp: 'En yüksek yükleme', lineUse: 'Hat tavanı kullanımı',
+            ofLine: 'hat hızına göre %{p}',
+            lineUseSub: '{peak} / {line} Mbps',
+            capNote: 'Günün en yüksek indirmesi hat hızına göre',
+            today: 'Bugün', yesterday: 'Dün',
+            running: 'Toplayıcı çalışıyor', stopped: 'Toplayıcı çalışmıyor',
+            stoppedHint: 'Başlatmak için: /etc/init.d/speed_history start',
+            sampling: '{sec} sn örnekleme', iface: 'Arayüz: {iface}', lastSeen: 'son sinyal {time}',
+            noData: 'Bu tarih için kayıt yok.',
+            noDevices: 'Bu gün için cihaz trafiği ölçülmedi.',
+            noHourlyTraffic: 'Bu gün henüz trafik ölçülmedi.',
+            loading: 'Yükleniyor…',
+            error: 'Veri alınamadı. Sayfayı yenileyip tekrar deneyin.',
+            prevDay: 'Önceki gün', nextDay: 'Sonraki gün', daySelect: 'Gün seç',
+            tg: 'Telegram',
+            footnote: '1 Mb = 1.000.000 bit · değerler 1 saniyelik örneklerin en yükseğidir.',
+            updateCheck: 'Güncellemeyi denetle',
+            updateChecking: 'Denetleniyor…',
+            updateHint: 'Yeni sürümü GitHub\'dan indirip kurar.',
+            updateAvailable: 'Yeni sürüm: {v}',
+            updateInstall: '{v} sürümüne güncelle',
+            updateConfirm: 'Yeni sürüm kurulsun mu? Sürüm:',
+            updateDownloading: 'İndiriliyor…',
+            updateInstalling: 'Kuruluyor…',
+            updateReloading: 'Kuruluyor… sayfa yenilenecek.',
+            updateUpToDate: 'Güncel sürüm: {v}',
+            updateOffline: 'Güncelleme sunucusuna ulaşılamadı.',
+            updateFailed: 'Güncelleme kurulamadı. System → Software bölümünden yükleyebilirsiniz.',
+            updateErr: 'Güncelleme denetlenemedi.',
+            autoUpdate: 'Otomatik güncelleme (günlük)',
+            autoUpdateHint: 'Günde bir kez GitHub Releases denetlenir ve yeni sürüm otomatik kurulur. Ayarlar ve geçmiş korunur.',
+            autoUpdateFailed: 'Otomatik güncelleme ayarı kaydedilemedi.',
+            pct: '%{v}',
+            zero: '—'
+        },
+        en: {
+            subtitle: 'daily speed history',
+            intro: 'Shows which hour of the day reached how many Mbps on the line and how fast each device got. Values are sampled every {sec} seconds.',
+            hourlyTitle: 'Hourly total peak speed',
+            hourlyNote: 'Each row is the highest total speed seen on the {iface} interface during that hour; all devices and the router’s own traffic are included. % = share of the {line} Mbps line speed.',
+            devicesTitle: 'Devices',
+            devicesNote: 'Peak speed reached by LAN devices on that day. Only IPv4 traffic is counted; the router’s own traffic is not listed per device.',
+            hour: 'Hour', down: 'Download', up: 'Upload', device: 'Device',
+            peakDown: 'Peak download', peakUp: 'Peak upload', lineUse: 'Line cap usage',
+            ofLine: '{p}% of line speed',
+            lineUseSub: '{peak} / {line} Mbps',
+            capNote: 'Day’s peak download relative to line speed',
+            today: 'Today', yesterday: 'Yesterday',
+            running: 'Collector is running', stopped: 'Collector is not running',
+            stoppedHint: 'To start it: /etc/init.d/speed_history start',
+            sampling: '{sec} s sampling', iface: 'Interface: {iface}', lastSeen: 'last signal {time}',
+            noData: 'No records for this date.',
+            noDevices: 'No device traffic measured for this day.',
+            noHourlyTraffic: 'No traffic measured yet for this day.',
+            loading: 'Loading…',
+            error: 'Could not load data. Reload the page and try again.',
+            prevDay: 'Previous day', nextDay: 'Next day', daySelect: 'Select day',
+            tg: 'Telegram',
+            footnote: '1 Mb = 1,000,000 bits · values are the highest 1-second samples.',
+            updateCheck: 'Check for updates',
+            updateChecking: 'Checking…',
+            updateHint: 'Download and install the new release from GitHub.',
+            updateAvailable: 'New version: {v}',
+            updateInstall: 'Update to {v}',
+            updateConfirm: 'Install the new release? Version:',
+            updateDownloading: 'Downloading…',
+            updateInstalling: 'Installing…',
+            updateReloading: 'Installing… page will reload.',
+            updateUpToDate: 'Up to date: {v}',
+            updateOffline: 'Could not reach the update server.',
+            updateFailed: 'Update failed. You can install it from System → Software.',
+            updateErr: 'Could not check for updates.',
+            autoUpdate: 'Automatic updates (daily)',
+            autoUpdateHint: 'Checks GitHub Releases once a day and installs new versions automatically. Settings and history are kept.',
+            autoUpdateFailed: 'Could not save the automatic update setting.',
+            pct: '{v}%',
+            zero: '—'
+        }
+    };
+
+    var lang = 'tr';
+    try {
+        var saved = localStorage.getItem('speed_history.lang');
+        if (saved === 'tr' || saved === 'en') lang = saved;
+    } catch (e) {}
+
+    var state = {
+        date: null,
+        today: null,
+        days: [],
+        data: null,
+        config: { line_mbps: 1000, sample_ms: 1000, interface: '', retention_days: 30, auto_update: true },
+        status: {},
+        version: '',
+        loading: false,
+        error: false,
+        loaded: false
+    };
+    var reqSeq = 0;
+    var daySelKey = '';
+    var timer = null;
+    var UPDATE = null;
+    var updBusy = false;
+    var updMode = '';
+    var updMsg = '';
+    var updMsgClass = '';
+    var autoBusy = false;
+
+    function t(k, vars) {
+        var s = (DICT[lang] && DICT[lang][k]) || DICT.tr[k] || k;
+        if (vars) {
+            for (var key in vars) {
+                if (Object.prototype.hasOwnProperty.call(vars, key)) {
+                    s = s.split('{' + key + '}').join(String(vars[key]));
+                }
+            }
+        }
+        return s;
+    }
+    function el(id) { return document.getElementById(id); }
+    function esc(s) {
+        var d = document.createElement('div');
+        d.textContent = (s === null || s === undefined) ? '' : String(s);
+        return d.innerHTML;
+    }
+    function num(v) {
+        if (v === null || v === undefined || v === '') return null;
+        var n = Number(v);
+        return isNaN(n) ? null : n;
+    }
+    function fmtNum(v, dec) {
+        var n = num(v);
+        if (n === null) return '—';
+        var s = n.toFixed(dec === undefined ? 1 : dec);
+        return lang === 'tr' ? s.replace('.', ',') : s;
+    }
+    function toMbps(bps) {
+        var n = num(bps);
+        if (n === null || n <= 0) return null;
+        return n * 8 / 1000000;
+    }
+    function fmtMbps(bps) {
+        var m = toMbps(bps);
+        if (m === null) return t('zero');
+        var dec = m >= 10 ? 1 : 2;
+        return fmtNum(m, dec) + ' Mbps';
+    }
+    function pctOf(bps) {
+        var m = toMbps(bps);
+        var line = num(state.config.line_mbps);
+        if (!line || line <= 0 || m === null) return 0;
+        return m / line * 100;
+    }
+    function fmtPct(p) { return fmtNum(p, 1) + '%'; }
+    function peakClass(p) { return p >= 100 ? 'full' : (p >= 90 ? 'near' : ''); }
+    function barWidth(p) { return Math.max(0, Math.min(100, p)); }
+    function fmtSec(ms) {
+        var n = (num(ms) || 1000) / 1000;
+        var s = (Math.round(n * 100) / 100).toString();
+        return lang === 'tr' ? s.replace('.', ',') : s;
+    }
+    function parseDay(ds) {
+        var p = String(ds || '').split('-');
+        return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12, 0, 0);
+    }
+    function shiftDay(ds, delta) {
+        var d = parseDay(ds);
+        d.setDate(d.getDate() + delta);
+        function p2(n) { return (n < 10 ? '0' : '') + n; }
+        return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    }
+    function dayLabel(ds) {
+        if (ds === state.today) return t('today') + ' · ' + ds;
+        if (state.today && ds === shiftDay(state.today, -1)) return t('yesterday') + ' · ' + ds;
+        try {
+            var loc = lang === 'tr' ? 'tr-TR' : 'en-GB';
+            return new Intl.DateTimeFormat(loc, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(parseDay(ds));
+        } catch (e) { return ds; }
+    }
+    function lineLabel() {
+        var line = num(state.config.line_mbps) || 1000;
+        return fmtNum(line, (Math.round(line) === line) ? 0 : 1);
+    }
+    function ifaceLabel() { return state.config.interface || '—'; }
+
+    function load(date) {
+        var seq = ++reqSeq;
+        state.loading = true;
+        state.error = false;
+        if (date && DAY_RE.test(date)) state.date = date;
+        var prevToday = state.today;
+        var followToday = !!(state.date && prevToday && state.date === prevToday);
+        var url = API + '?date=' + encodeURIComponent(state.date || '') + '&_=' + Date.now();
+        fetch(url, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        }).then(function (j) {
+            if (seq !== reqSeq) return;
+            if (!j || !j.ok) throw new Error('bad payload');
+            if (followToday && j.today && j.today !== prevToday) {
+                load(j.today);
+                return;
+            }
+            state.today = j.today || state.today;
+            state.days = Array.isArray(j.days) ? j.days : [];
+            state.date = j.date || state.date || state.today;
+            state.data = j.data || null;
+            state.config = j.config || state.config;
+            state.status = j.status || {};
+            state.version = j.version || state.version;
+            state.loading = false;
+            state.error = false;
+            state.loaded = true;
+            render();
+        }).catch(function () {
+            if (seq !== reqSeq) return;
+            state.loading = false;
+            state.error = true;
+            state.loaded = true;
+            render();
+        });
+    }
+
+    function renderDaySelect() {
+        var sel = el('sh_day');
+        if (!sel) return;
+        var key = state.days.join(',') + '|' + state.today + '|' + state.date + '|' + lang;
+        if (key !== daySelKey) {
+            daySelKey = key;
+            var opts = state.days.slice();
+            if (state.date && opts.indexOf(state.date) === -1) opts.unshift(state.date);
+            var html = '';
+            for (var i = 0; i < opts.length; i++) {
+                var d = opts[i];
+                html += '<option value="' + esc(d) + '">' + esc(dayLabel(d)) + '</option>';
+            }
+            sel.innerHTML = html;
+            sel.setAttribute('aria-label', t('daySelect'));
+        }
+        if (state.date) sel.value = state.date;
+        var idx = state.days.indexOf(state.date);
+        var prev = el('sh_prev'), next = el('sh_next');
+        if (prev) {
+            prev.disabled = !(idx >= 0 && idx < state.days.length - 1);
+            prev.title = t('prevDay');
+            prev.setAttribute('aria-label', t('prevDay'));
+        }
+        if (next) {
+            next.disabled = !(idx > 0);
+            next.title = t('nextDay');
+            next.setAttribute('aria-label', t('nextDay'));
+        }
+    }
+
+    function renderStatus() {
+        var box = el('sh_status');
+        if (!box) return;
+        if (!state.loaded) {
+            box.innerHTML = '<span class="sh-dot"></span><span style="opacity:.75">' + esc(t('loading')) + '</span>';
+            return;
+        }
+        var st = state.status || {};
+        var parts = [];
+        var dotCls = st.running ? 'sh-dot on' : 'sh-dot';
+        parts.push('<span class="' + dotCls + '"></span>');
+        if (st.running) {
+            parts.push('<span>' + esc(t('running')) + '</span>');
+            var meta = [];
+            if (state.config.interface) meta.push(t('iface', { iface: state.config.interface }));
+            meta.push(t('sampling', { sec: fmtSec(state.config.sample_ms) }));
+            if (st.last_seen_at) meta.push(t('lastSeen', { time: st.last_seen_at }));
+            if (meta.length) parts.push('<span style="opacity:.7">· ' + esc(meta.join(' · ')) + '</span>');
+        } else {
+            parts.push('<span class="sh-warn">' + esc(t('stopped')) + '</span>');
+            parts.push('<span style="opacity:.7">· ' + esc(t('stoppedHint')) + '</span>');
+        }
+        if (state.error) parts.push('<span class="sh-err">' + esc(t('error')) + '</span>');
+        box.innerHTML = parts.join(' ');
+    }
+
+    function renderKpis() {
+        var box = el('sh_kpis');
+        if (!box) return;
+        var data = state.data;
+        var maxDl = 0, maxDlAt = '', maxUl = 0, maxUlAt = '';
+        var hourly = (data && data.hourly) ? data.hourly : [];
+        for (var h = 0; h < 24; h++) {
+            var e = hourly[h] || {};
+            if ((num(e.dl) || 0) > maxDl) { maxDl = num(e.dl); maxDlAt = e.dl_at || ''; }
+            if ((num(e.ul) || 0) > maxUl) { maxUl = num(e.ul); maxUlAt = e.ul_at || ''; }
+        }
+        var dlPct = pctOf(maxDl);
+        var ulPct = pctOf(maxUl);
+        var dlSub = maxDl > 0 ? (t('ofLine', { p: fmtNum(dlPct, 1) }) + (maxDlAt ? ' · ' + maxDlAt : '')) : t('zero');
+        var ulSub = maxUl > 0 ? (t('ofLine', { p: fmtNum(ulPct, 1) }) + (maxUlAt ? ' · ' + maxUlAt : '')) : t('zero');
+        var line = num(state.config.line_mbps) || 1000;
+        var lineSub = maxDl > 0 ? t('lineUseSub', { peak: fmtNum(toMbps(maxDl), 1), line: lineLabel() }) : t('capNote');
+        var html = '';
+        html += '<div class="sh-kpi">' +
+            '<div class="k"><span class="sh-sq down"></span>' + esc(t('peakDown')) + '</div>' +
+            '<div class="v sh-down">' + (maxDl > 0 ? esc(fmtMbps(maxDl).replace(/ Mbps$/, '')) + '<small>Mbps</small>' : '<span class="sh-zero">' + esc(t('zero')) + '</span>') + '</div>' +
+            '<div class="s">' + esc(dlSub) + '</div>' +
+            '</div>';
+        html += '<div class="sh-kpi">' +
+            '<div class="k"><span class="sh-sq up"></span>' + esc(t('peakUp')) + '</div>' +
+            '<div class="v sh-up">' + (maxUl > 0 ? esc(fmtMbps(maxUl).replace(/ Mbps$/, '')) + '<small>Mbps</small>' : '<span class="sh-zero">' + esc(t('zero')) + '</span>') + '</div>' +
+            '<div class="s">' + esc(ulSub) + '</div>' +
+            '</div>';
+        html += '<div class="sh-kpi">' +
+            '<div class="k">' + esc(t('lineUse')) + '</div>' +
+            '<div class="v">' + (maxDl > 0 ? esc(fmtPct(dlPct)) : '<span class="sh-zero">' + esc(t('zero')) + '</span>') + '</div>' +
+            '<div class="sh-track"><div class="sh-fill ' + peakClass(dlPct) + '" style="width:' + barWidth(dlPct).toFixed(1) + '%"></div></div>' +
+            '<div class="s">' + esc(lineSub) + '</div>' +
+            '</div>';
+        box.innerHTML = html;
+    }
+
+    function cellHtml(bps, at, dir) {
+        var n = num(bps) || 0;
+        if (n <= 0) {
+            return '<div class="sh-cell"><span class="sh-zero">' + esc(t('zero')) + '</span><div class="sh-ctrack"></div></div>';
+        }
+        var p = pctOf(n);
+        return '<div class="sh-cell">' +
+            '<span class="sh-cval ' + (dir === 'up' ? 'sh-up' : 'sh-down') + '">' + esc(fmtMbps(n)) +
+            '<small>' + esc(fmtPct(p)) + '</small></span>' +
+            (at ? '<span class="sh-ctime">' + esc(at) + '</span>' : '') +
+            '<div class="sh-ctrack"><div class="sh-cfill ' + (dir === 'up' ? 'up ' : '') + peakClass(p) + '" style="width:' + barWidth(p).toFixed(1) + '%"></div></div>' +
+            '</div>';
+    }
+
+    function renderHourly() {
+        var box = el('sh_hourly');
+        if (!box) return;
+        var data = state.data;
+        if (!data) {
+            box.innerHTML = '<div class="sh-empty">' + esc(state.loading ? t('loading') : t('noData')) + '</div>';
+            return;
+        }
+        var hourly = data.hourly || [];
+        var any = false;
+        for (var i = 0; i < 24; i++) {
+            var e = hourly[i] || {};
+            if ((num(e.dl) || 0) > 0 || (num(e.ul) || 0) > 0) { any = true; break; }
+        }
+        if (!any) {
+            box.innerHTML = '<div class="sh-empty">' + esc(t('noHourlyTraffic')) + '</div>';
+            return;
+        }
+        var html = '<div class="sh-hrow sh-head">' +
+            '<div>' + esc(t('hour')) + '</div>' +
+            '<div class="sh-hcell"><span class="sh-sq down"></span>' + esc(t('down')) + '</div>' +
+            '<div class="sh-hcell"><span class="sh-sq up"></span>' + esc(t('up')) + '</div>' +
+            '</div>';
+        for (var h = 0; h < 24; h++) {
+            var ent = hourly[h] || {};
+            var hh = (h < 10 ? '0' : '') + h + ':00';
+            var has = (num(ent.dl) || 0) > 0 || (num(ent.ul) || 0) > 0;
+            html += '<div class="sh-hrow' + (has ? ' sh-has' : '') + '">' +
+                '<div class="sh-hour">' + hh + '</div>' +
+                cellHtml(ent.dl, ent.dl_at, 'down') +
+                cellHtml(ent.ul, ent.ul_at, 'up') +
+                '</div>';
+        }
+        box.innerHTML = html;
+    }
+
+    function deviceList(data) {
+        var list = [];
+        var devs = (data && data.devices) ? data.devices : {};
+        for (var key in devs) {
+            if (!Object.prototype.hasOwnProperty.call(devs, key)) continue;
+            var d = devs[key];
+            if (!d || typeof d !== 'object') continue;
+            var dl = num(d.dl) || 0, ul = num(d.ul) || 0;
+            if (dl <= 0 && ul <= 0) continue;
+            d._key = key;
+            d._dl = dl;
+            d._ul = ul;
+            list.push(d);
+        }
+        list.sort(function (a, b) {
+            var ma = Math.max(a._dl, a._ul), mb = Math.max(b._dl, b._ul);
+            if (mb !== ma) return mb - ma;
+            return b._dl - a._dl;
+        });
+        return list;
+    }
+
+    function devNumHtml(bps, at, dir) {
+        var n = num(bps) || 0;
+        if (n <= 0) return '<div><span class="sh-zero">' + esc(t('zero')) + '</span></div>';
+        var p = pctOf(n);
+        return '<div><span class="sh-dnum ' + (dir === 'up' ? 'sh-up' : 'sh-down') + '">' + (dir === 'up' ? '↑ ' : '↓ ') + esc(fmtMbps(n)) +
+            '<small>' + esc(fmtPct(p)) + '</small></span>' +
+            (at ? '<span class="sh-dtime">' + esc(at) + '</span>' : '') + '</div>';
+    }
+
+    function renderDevices() {
+        var box = el('sh_devices');
+        if (!box) return;
+        var data = state.data;
+        if (!data) {
+            box.innerHTML = '<div class="sh-empty">' + esc(state.loading ? t('loading') : t('noData')) + '</div>';
+            return;
+        }
+        var list = deviceList(data);
+        if (!list.length) {
+            box.innerHTML = '<div class="sh-empty">' + esc(t('noDevices')) + '</div>';
+            return;
+        }
+        var html = '<div class="sh-drow sh-head">' +
+            '<div>' + esc(t('device')) + '</div>' +
+            '<div class="sh-hcell"><span class="sh-sq down"></span>' + esc(t('down')) + '</div>' +
+            '<div class="sh-hcell"><span class="sh-sq up"></span>' + esc(t('up')) + '</div>' +
+            '</div>';
+        for (var i = 0; i < list.length; i++) {
+            var d = list[i];
+            var name = (d.name && String(d.name).trim()) ? String(d.name).trim() : ((d.mac || d.ip || d._key) + '');
+            var sub = [];
+            if (d.ip) sub.push(String(d.ip));
+            if (d.mac) sub.push(String(d.mac).toLowerCase());
+            html += '<div class="sh-drow">' +
+                '<div><div class="sh-dname">' + esc(name) + '</div>' +
+                (sub.length ? '<div class="sh-dsub">' + esc(sub.join(' · ')) + '</div>' : '') + '</div>' +
+                devNumHtml(d.dl, d.dl_at, 'down') +
+                devNumHtml(d.ul, d.ul_at, 'up') +
+                '</div>';
+        }
+        box.innerHTML = html;
+    }
+
+    function render() {
+        document.documentElement.lang = lang;
+        var btns = document.querySelectorAll('#sh_page .sh-lang button');
+        for (var i = 0; i < btns.length; i++) {
+            btns[i].classList.toggle('on', btns[i].getAttribute('data-lang') === lang);
+        }
+        var sub = el('sh_sub'); if (sub) sub.textContent = '— ' + t('subtitle');
+        var intro = el('sh_intro');
+        if (intro) intro.textContent = t('intro', { sec: fmtSec(state.config.sample_ms) });
+        var hh = el('sh_h_hourly'); if (hh) hh.textContent = t('hourlyTitle');
+        var hn = el('sh_note_hourly');
+        if (hn) hn.textContent = t('hourlyNote', { iface: ifaceLabel(), line: lineLabel() });
+        var dh = el('sh_h_devices'); if (dh) dh.textContent = t('devicesTitle');
+        var dn = el('sh_note_devices'); if (dn) dn.textContent = t('devicesNote');
+        var tg = el('sh_tg'); if (tg) tg.textContent = t('tg');
+        var fn = el('sh_footnote'); if (fn) fn.textContent = t('footnote');
+        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.0.1');
+        renderDaySelect();
+        renderStatus();
+        renderKpis();
+        renderHourly();
+        renderDevices();
+        paintUpdate();
+    }
+
+    function api(params) {
+        var body = new URLSearchParams(params);
+        body.append('token', TOKEN);
+        return fetch(API, {
+            method: 'POST',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' },
+            body: body.toString()
+        }).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        });
+    }
+
+    function paintUpdate() {
+        var b = el('sh_upd_btn');
+        var msg = el('sh_upd_msg');
+        var auto = el('sh_auto');
+        var al = el('sh_auto_lbl');
+        var wrap = el('sh_auto_wrap');
+        if (al) al.textContent = t('autoUpdate');
+        if (wrap) wrap.title = t('autoUpdateHint');
+        if (auto) {
+            auto.checked = !!(state.config && state.config.auto_update);
+            auto.disabled = autoBusy || !!updMode;
+        }
+        if (!b) return;
+        b.disabled = updBusy || !!updMode;
+        var latest = (UPDATE && UPDATE.latest) ? String(UPDATE.latest).replace(/^v/, '') : '';
+        b.classList.toggle('has', !!(UPDATE && UPDATE.has_update && !updMode));
+        b.title = (UPDATE && UPDATE.has_update && !updMode) ? t('updateHint') : '';
+        if (updMode === 'downloading') b.textContent = '⏳ ' + t('updateDownloading');
+        else if (updMode === 'installing') b.textContent = '⏳ ' + t('updateReloading');
+        else if (updBusy) b.textContent = '… ' + t('updateChecking');
+        else if (UPDATE && UPDATE.has_update) b.textContent = '⬆ ' + t('updateInstall', { v: latest });
+        else b.textContent = '🔄 ' + t('updateCheck');
+
+        if (msg) {
+            var text = updMsg;
+            var cls = updMsgClass;
+            if (!text) {
+                if (UPDATE && UPDATE.has_update) {
+                    text = t('updateAvailable', { v: latest });
+                    cls = '';
+                } else if (UPDATE && !UPDATE.offline) {
+                    text = t('updateUpToDate', { v: String(UPDATE.current || state.version || '').replace(/-r\d+$/, '') });
+                    cls = 'ok';
+                }
+            }
+            msg.className = 'sh-updmsg' + (cls ? ' ' + cls : '');
+            msg.textContent = text || '';
+        }
+    }
+
+    function checkUpdate(force) {
+        if (updBusy || updMode) return;
+        updBusy = true;
+        updMsg = '';
+        updMsgClass = '';
+        paintUpdate();
+        api({ op: 'updatecheck', force: force ? '1' : '0' }).then(function (d) {
+            if (!d || d.status !== 'ok') throw new Error('bad payload');
+            updBusy = false;
+            UPDATE = d;
+            if (d.offline && force) {
+                updMsg = t('updateOffline');
+                updMsgClass = 'err';
+            }
+            paintUpdate();
+        }).catch(function () {
+            updBusy = false;
+            if (force) {
+                UPDATE = null;
+                updMsg = t('updateErr');
+                updMsgClass = 'err';
+            }
+            paintUpdate();
+        });
+    }
+
+    function installUpdate() {
+        if (!UPDATE || !UPDATE.has_update || updMode) return;
+        var latest = String(UPDATE.latest).replace(/^v/, '');
+        if (!window.confirm(t('updateConfirm') + ' ' + latest + '?')) return;
+        updMode = 'downloading';
+        updMsg = '';
+        updMsgClass = '';
+        paintUpdate();
+        api({ op: 'update' }).then(function (d) {
+            if (!d || d.status !== 'ok') throw new Error((d && d.msg) || 'failed');
+            updMode = 'installing';
+            updMsg = t('updateInstalling');
+            updMsgClass = 'ok';
+            paintUpdate();
+            setTimeout(function () { window.location.reload(); }, 16000);
+        }).catch(function () {
+            updMode = '';
+            updMsg = t('updateFailed');
+            updMsgClass = 'err';
+            paintUpdate();
+            window.alert(updMsg);
+        });
+    }
+
+    function setLang(next) {
+        lang = next;
+        try { localStorage.setItem('speed_history.lang', lang); } catch (e) {}
+        daySelKey = '';
+        render();
+    }
+
+    var langBtns = document.querySelectorAll('#sh_page .sh-lang button');
+    for (var b = 0; b < langBtns.length; b++) {
+        langBtns[b].addEventListener('click', function () {
+            setLang(this.getAttribute('data-lang'));
+        });
+    }
+
+    el('sh_day').addEventListener('change', function () {
+        var v = this.value;
+        if (v && DAY_RE.test(v)) load(v);
+    });
+    el('sh_prev').addEventListener('click', function () {
+        var idx = state.days.indexOf(state.date);
+        if (idx >= 0 && idx < state.days.length - 1) load(state.days[idx + 1]);
+    });
+    el('sh_next').addEventListener('click', function () {
+        var idx = state.days.indexOf(state.date);
+        if (idx > 0) load(state.days[idx - 1]);
+    });
+
+    el('sh_upd_btn').addEventListener('click', function () {
+        if (updBusy || updMode) return;
+        if (UPDATE && UPDATE.has_update) installUpdate();
+        else checkUpdate(true);
+    });
+
+    el('sh_auto').addEventListener('change', function () {
+        if (autoBusy) return;
+        var want = !!this.checked;
+        var prev = !!(state.config && state.config.auto_update);
+        state.config.auto_update = want;
+        autoBusy = true;
+        paintUpdate();
+        api({ op: 'autoupdate', value: want ? '1' : '0' }).then(function (d) {
+            if (!d || d.status !== 'ok') throw new Error('bad payload');
+            state.config.auto_update = !!d.auto_update;
+            autoBusy = false;
+            paintUpdate();
+        }).catch(function () {
+            state.config.auto_update = prev;
+            autoBusy = false;
+            paintUpdate();
+            window.alert(t('autoUpdateFailed'));
+        });
+    });
+
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && state.loaded && !state.loading) load(state.date);
+    });
+
+    state.loading = true;
+    render();
+    load(null);
+    checkUpdate(false);
+
+    timer = setInterval(function () {
+        if (!document.hidden && !state.loading) load(state.date);
+    }, 10000);
+})();
+</script>
+
+<%+footer%>

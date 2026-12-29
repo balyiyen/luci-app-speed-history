@@ -1,0 +1,17 @@
+config speed_history 'main'
+	option enabled '1'
+	option interface ''
+	option lan_interface 'br-lan'
+	option line_speed '1000'
+	option sample_ms '1000'
+	option flush_seconds '30'
+	option retention_days '30'
+	option auto_update '1'
+
+# interface: WAN interface to watch; empty = auto-detect default route device (e.g. pppoe-wan)
+# lan_interface: LAN bridge that devices sit behind
+# line_speed: line speed in Mbps, used only for "% of line" display
+# sample_ms: sampling interval in ms (250-10000); 1000 = 1-second peak sampling
+# flush_seconds: how often new peaks are written to flash (5-3600)
+# retention_days: days of history kept in /etc/speed-history/days
+# auto_update: check GitHub Releases daily and install newer versions (0 = off)

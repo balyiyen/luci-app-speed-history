@@ -1,0 +1,79 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ipk
+            arch: x86_64-24.10.7
+          - name: apk
+            arch: x86_64-25.12.5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build package (${{ matrix.name }})
+        uses: openwrt/gh-action-sdk@main
+        env:
+          ARCH: ${{ matrix.arch }}
+          FEEDNAME: speed_history
+          PACKAGES: luci-app-speed-history
+          NO_REFRESH_CHECK: 1
+          NO_SHFMT_CHECK: 1
+          V: s
+
+      - name: Show result
+        run: |
+          find bin/packages \( -name '*.ipk' -o -name '*.apk' \) -exec ls -lh {} \;
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            bin/packages/*/speed_history/*.ipk
+            bin/packages/*/speed_history/*.apk
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Add stable download names
+        run: |
+          mkdir -p out
+          ipk=$(find dist -name '*.ipk' | head -n1)
+          apk=$(find dist -name '*.apk' | head -n1)
+          test -n "$ipk" -a -n "$apk"
+          cp "$ipk" out/luci-app-speed-history.ipk
+          cp "$apk" out/luci-app-speed-history.apk
+          ls -lh out
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/**/*.ipk
+            dist/**/*.apk
+            out/*
+          generate_release_notes: true

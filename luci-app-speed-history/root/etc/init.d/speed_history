@@ -1,0 +1,41 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: MIT
+# Speed History collector service.
+
+USE_PROCD=1
+START=95
+STOP=10
+
+start_service() {
+	local enabled
+	enabled=$(uci -q get speed_history.main.enabled)
+	[ "$enabled" = "0" ] && return 0
+
+	procd_open_instance
+	procd_set_param command /usr/bin/ucode /usr/share/speed-history/daemon.uc
+	procd_set_param respawn 3600 5 5
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+stop_service() {
+	# Ask the daemon to flush the current day and remove its nftables table,
+	# then wait up to 4 seconds for it to exit cleanly before procd kills it.
+	mkdir -p /tmp/speed-history
+	touch /tmp/speed-history/stop
+	local i=0
+	while [ "$i" -lt 4 ] && [ -f /tmp/speed-history/heartbeat ]; do
+		sleep 1
+		i=$((i + 1))
+	done
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger "speed_history"
+}

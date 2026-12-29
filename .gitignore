@@ -1,0 +1,6 @@
+/bin/
+/logs/
+*.ipk
+*.apk
+*.tar.gz
+/tmp/

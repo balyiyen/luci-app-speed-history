@@ -17,35 +17,66 @@ jobs:
       matrix:
         include:
           - name: ipk
-            arch: x86_64-24.10.7
+            version: 24.10.7
           - name: apk
-            arch: x86_64-25.12.5
+            version: 25.12.5
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - uses: actions/checkout@v7
 
       - name: Build package (${{ matrix.name }})
-        uses: openwrt/gh-action-sdk@main
         env:
-          ARCH: ${{ matrix.arch }}
-          FEEDNAME: speed_history
-          PACKAGES: luci-app-speed-history
-          NO_REFRESH_CHECK: 1
-          NO_SHFMT_CHECK: 1
-          V: s
-
-      - name: Show result
+          OPENWRT_VERSION: ${{ matrix.version }}
         run: |
-          find bin/packages \( -name '*.ipk' -o -name '*.apk' \) -exec ls -lh {} \;
+          set -euo pipefail
+          base="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/x86/64"
+          work="${RUNNER_TEMP}/sdk"
+          mkdir -p "$work"
+          cd "$work"
 
-      - uses: actions/upload-artifact@v4
+          curl -fsSL "$base/sha256sums" -o sha256sums
+          file=$(grep -oE 'openwrt-sdk-[^ *]*x86-64[^ *]*Linux-x86_64\.tar\.(zst|xz)' sha256sums | head -n1)
+          test -n "$file"
+          curl -fsSL "$base/$file" -o "$file"
+          grep -F " *$file" sha256sums > sums
+          sha256sum -c sums
+
+          case "$file" in
+            *.zst)
+              command -v zstd >/dev/null || { sudo apt-get update; sudo apt-get install -y zstd; }
+              tar --zstd -xf "$file"
+              ;;
+            *)
+              tar -xf "$file"
+              ;;
+          esac
+
+          sdkdir=$(find "$work" -maxdepth 1 -type d -name 'openwrt-sdk-*' | head -n1)
+          cd "$sdkdir"
+
+          # Use https://github.com/openwrt mirrors instead of git.openwrt.org
+          sed -E \
+            -e 's,https://git\.openwrt\.org/feed/,https://github.com/openwrt/,g' \
+            -e 's,https://git\.openwrt\.org/openwrt/,https://github.com/openwrt/,g' \
+            -e 's,https://git\.openwrt\.org/project/,https://github.com/openwrt/,g' \
+            feeds.conf.default > feeds.conf
+          echo "src-link speed_history ${GITHUB_WORKSPACE}" >> feeds.conf
+
+          ./scripts/feeds update -a
+          ./scripts/feeds install -p speed_history -f luci-app-speed-history
+          make defconfig
+          make package/luci-app-speed-history/compile V=s -j"$(nproc)"
+
+          mkdir -p "${GITHUB_WORKSPACE}/artifacts"
+          find bin/packages -type f \( -name 'luci-app-speed-history*.ipk' -o -name 'luci-app-speed-history*.apk' \) \
+            -exec cp -v {} "${GITHUB_WORKSPACE}/artifacts/" \;
+          ls -lh "${GITHUB_WORKSPACE}/artifacts/"
+          test -n "$(ls -A "${GITHUB_WORKSPACE}/artifacts")"
+
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
-          path: |
-            bin/packages/*/speed_history/*.ipk
-            bin/packages/*/speed_history/*.apk
+          path: artifacts/*
           if-no-files-found: error
 
   release:
@@ -53,9 +84,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
 
@@ -70,7 +99,7 @@ jobs:
           ls -lh out
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/**/*.ipk

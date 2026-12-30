@@ -27,15 +27,19 @@ every second and keeps a compact daily history on the router.
 
 ### Ne yapar?
 
-- **Saatlik toplam tepe hız:** Gün içinde her saat için hattın (`pppoe-wan`
-  gibi WAN arayüzünün) gördüğü en yüksek indirme ve yükleme hızını, saatini ve
-  hat hızına oranını (%) gösterir.
+- **Saatlik indirme ve yükleme tepe hızı:** Gün içinde her saat için hattın
+  (`pppoe-wan` gibi WAN arayüzünün) gördüğü en yüksek indirme ve yükleme hızını
+  ayrı ayrı, saatini ve yüzdesini (%) gösterir. İndirme yüzdesi hat hızına,
+  yükleme yüzdesi şimdiye kadar görülen en yüksek yükleme hızına göre hesaplanır.
 - **Cihazlar:** Hangi LAN cihazının o gün hangi en yüksek indirme/yükleme hızına
   ulaştığını; cihaz adı, IP ve MAC ile listeler.
-- **Günlük özet:** Günün en yüksek indirme/yükleme hızı ve hat tavanı kullanımı.
-- **Hat hızı ayarı:** VDSL/fiber hattınızın üst hızını sayfadaki **Hat hızı
-  (Mbps)** alanından girebilirsiniz. Boş bırakılırsa (varsayılan) o ana kadar
-  görülen en yüksek indirme hızı esas alınır.
+- **Günlük özet:** Günün en yüksek indirme/yükleme hızı ve **hat tavanı
+  kullanımı**; indirme ve yükleme yüzdeleri aynı kutuda ayrı ayrı gösterilir.
+- **Hat hızı ayarı:** VDSL/fiber hattınızın indirme üst hızını sayfadaki **Hat
+  hızı (indirme, Mbps)** alanından girebilirsiniz. Boş bırakılırsa (varsayılan) o
+  ana kadar görülen en yüksek indirme hızı esas alınır. Yükleme yüzdesi bu
+  ayardan bağımsızdır; şimdiye kadar görülen en yüksek yükleme hızına göre
+  hesaplanır.
 - **Hız testi yapmaz:** Ekstra internet tüketmez, hattı yormaz; yalnızca mevcut
   trafiği sayar.
 - **Sade arayüz:** Tek LuCI sayfası (**Services → Speed History**). Sayfa LuCI
@@ -58,8 +62,9 @@ every second and keeps a compact daily history on the router.
 
 ### Nasıl ölçer?
 
-- **Toplam hız:** WAN arayüzünün `/proc/net/dev` RX/TX byte sayaçları saniyede
-  bir okunur. SQM açıkken de çalışır.
+- **Hat hızı (indirme/yükleme):** WAN arayüzünün `/proc/net/dev` RX (indirme) ve
+  TX (yükleme) byte sayaçları saniyede bir ayrı ayrı okunur; tüm cihazlar ve
+  router'ın kendi trafiği dahildir. SQM açıkken de çalışır.
 - **Cihaz hızı:** `nftables` üzerinde `inet speed_history` tablosu, `lan_up` /
   `lan_down` dinamik setleri ve `forward` zincirindeki `iifname`/`oifname`
   kuralları ile yalnızca LAN ↔ WAN yönlü IPv4 paketleri cihaz IP'sine göre
@@ -103,7 +108,7 @@ görünür.
 | `enabled` | `1` | Toplayıcı servisini açar/kapatır |
 | `interface` | *(boş)* | İzlenecek WAN arayüzü; boş = otomatik (varsayılan rota aygıtı, ör. `pppoe-wan`) |
 | `lan_interface` | `br-lan` | Cihazların arkasındaki LAN köprüsü |
-| `line_speed` | *(boş)* | Hat hızı üst sınırı (Mbps); boş = otomatik, o ana kadar görülen en yüksek indirme hızı |
+| `line_speed` | *(boş)* | İndirme hat hızı üst sınırı (Mbps); boş = otomatik, o ana kadar görülen en yüksek indirme hızı |
 | `sample_ms` | `1000` | Örnekleme aralığı (ms, 250–10000) |
 | `storage` | `ram` | Veri depolama: `ram` (geçici, 1 dk'da bir yazılır), `flash` (dahili NAND, 30 dk'da bir) veya `usb` (harici, varsayılan 10 dk) |
 | `usb_flush_seconds` | `600` | `storage=usb` için yazma aralığı (sn, 60–86400; 600 = 10 dk) |
@@ -119,11 +124,12 @@ uci set speed_history.main.line_speed=''
 uci commit speed_history
 ```
 
-`line_speed` yalnızca "hat tavanı" yüzdesini ve çubukları hesaplar; gerçek tepe
-hız SQM, operatör profili gibi etkenlerle daha düşük kalabilir. Boş
-bırakılırsa payda olarak kayıtlı geçmişte o ana kadar görülen en yüksek indirme
-hızı kullanılır. Aynı ayar sayfadaki **Hat hızı (Mbps)** alanından da
-yapılabilir.
+`line_speed` yalnızca indirme yüzdesini ve çubuklarını hesaplar (hat tavanı
+kullanımı dahil); gerçek tepe hız SQM, operatör profili gibi etkenlerle daha
+düşük kalabilir. Boş bırakılırsa payda olarak kayıtlı geçmişte o ana kadar
+görülen en yüksek indirme hızı kullanılır. Yükleme yüzdesi her zaman kayıtlı
+geçmişte görülen en yüksek yükleme hızına göre hesaplanır. İndirme ayarı
+sayfadaki **Hat hızı (indirme, Mbps)** alanından da yapılabilir.
 
 **Depolama (`storage`):** Günlük dosyalar `YYYY-MM-DD.json` olarak seçilen
 dizine yazılır.
@@ -174,6 +180,10 @@ uci commit speed_history
 - **1.3.0 notu:** Anonim geri bildirim butonu eklendi (metin + ekran görüntüsü
   + isteğe bağlı görsel). Ekran görüntüsü için pakete [html-to-image](https://github.com/bubkoo/html-to-image)
   (MIT) dahil edildi; paket boyutu bu yüzden ~150 KB'den ~540 KB'ye çıkar.
+- **1.4.0 notu:** Hat tavanı kullanımı kutusunda indirme ve yükleme yüzdeleri
+  aynı kutuda ayrı ayrı gösterilir. Yükleme yüzdeleri artık hat hızı yerine
+  görülen en yüksek yükleme hızına göre hesaplanır; saatlik bölüm başlığı ve
+  açıklamaları indirme/yükleme ayrımını netleştirir.
 
 ### Geri bildirim
 
@@ -205,17 +215,17 @@ uci commit speed_history
 
 ### Sınırlamalar
 
-- **Cihaz bazlı sayaçlar IPv4 içindir.** IPv6 trafiği yalnızca toplam hızda
+- **Cihaz bazlı sayaçlar IPv4 içindir.** IPv6 trafiği yalnızca WAN hızında
   görünür.
 - Cihaz sayaçları yönlendirilen paketlerin `nftables` `forward` zincirinden
   geçmesine dayanır. **Yazılım/donanım flow offloading kapalı olmalıdır**
   (OpenWrt varsayılanı kapalıdır). Açıksa toplam WAN hızı yine çalışır; cihaz
   listesi eksik/boş kalabilir.
 - **Router'ın kendi trafiği** (güncellemeler, VPN, router üzerindeki indirmeler)
-  yalnızca toplam hızda sayılır; cihaz listesinde görünmez.
+  yalnızca WAN hızında sayılır; cihaz listesinde görünmez.
 - VPN/tünel kullanan cihazların hızı tünelden geçen trafik olarak ölçülür.
-- Değerler 1 saniyelik örneklerin en yükseğidir. Toplam ve cihaz sayaçları ayrı
-  okunduğu için aynı anda bir cihazın tepe değeri toplam tepe değerinden birkaç
+- Değerler 1 saniyelik örneklerin en yükseğidir. WAN ve cihaz sayaçları ayrı
+  okunduğu için aynı anda bir cihazın tepe değeri WAN tepe değerinden birkaç
   puan yüksek çıkabilir.
 - Geçmiş yalnızca router'da tutulur; siz **Geri bildirim** göndermedikçe
   dışarıya veri çıkmaz. Gönderirseniz mesaj, tanılama ve görseller Cloudflare
@@ -275,15 +285,18 @@ lisanslıdır (`html-to-image.LICENSE.txt`).
 
 ### What it does
 
-- **Hourly total peak speed:** For each hour of the day, shows the highest
-  download and upload speed seen on the WAN interface (e.g. `pppoe-wan`), when
-  it happened, and its share (%) of the line speed.
+- **Hourly download and upload peak speed:** For each hour of the day, shows the
+  highest download and upload speed seen on the WAN interface (e.g. `pppoe-wan`)
+  separately, when it happened and its percentage (%). Download % is relative to
+  the line speed; upload % is relative to the highest upload speed seen so far.
 - **Devices:** Lists which LAN device reached which peak download/upload speed
   that day, with its name, IP and MAC.
-- **Daily summary:** The day's peak download/upload and line cap usage.
-- **Line speed setting:** Enter your line's cap (e.g. VDSL) in the **Line speed
-  (Mbps)** field on the page. If left empty (default), the highest download
-  speed seen so far is used.
+- **Daily summary:** The day's peak download/upload and **line cap usage**;
+  download and upload percentages are shown separately in the same box.
+- **Line speed setting:** Enter your line's download cap (e.g. VDSL) in the
+  **Line speed (download, Mbps)** field on the page. If left empty (default),
+  the highest download speed seen so far is used. The upload percentage is
+  independent of this setting and uses the highest upload speed seen so far.
 - **No speed tests:** It never generates test traffic or uses extra data; it
   only counts traffic that is already flowing.
 - **Simple UI:** A single LuCI page (**Services → Speed History**). The page
@@ -308,8 +321,9 @@ lisanslıdır (`html-to-image.LICENSE.txt`).
 
 ### How it measures
 
-- **Total speed:** Reads the WAN interface's `/proc/net/dev` RX/TX byte counters
-  once per second. Works with SQM enabled.
+- **Line speed (download/upload):** Reads the WAN interface's `/proc/net/dev` RX
+  (download) and TX (upload) byte counters separately once per second; all
+  devices and the router's own traffic are included. Works with SQM enabled.
 - **Device speed:** An `nftables` table `inet speed_history` with dynamic sets
   `lan_up` / `lan_down` and `iifname`/`oifname` rules in the `forward` chain
   counts only LAN ↔ WAN IPv4 packets per device IP. Device names come from DHCP
@@ -352,7 +366,7 @@ After installation it appears under **Services → Speed History**.
 | `enabled` | `1` | Enable/disable the collector service |
 | `interface` | *(empty)* | WAN interface to watch; empty = auto (default route device, e.g. `pppoe-wan`) |
 | `lan_interface` | `br-lan` | LAN bridge that devices sit behind |
-| `line_speed` | *(empty)* | Line cap in Mbps; empty = auto, highest download seen so far |
+| `line_speed` | *(empty)* | Download line cap in Mbps; empty = auto, highest download seen so far |
 | `sample_ms` | `1000` | Sampling interval in ms (250–10000) |
 | `storage` | `ram` | Data storage: `ram` (temporary, written every 1 min), `flash` (internal NAND, every 30 min) or `usb` (external, default 10 min) |
 | `usb_flush_seconds` | `600` | Write interval for `storage=usb` in seconds (60–86400; 600 = 10 min) |
@@ -368,11 +382,12 @@ uci set speed_history.main.line_speed=''
 uci commit speed_history
 ```
 
-`line_speed` only drives the "line cap" percentages and bars; the real peak
-may stay lower because of SQM, ISP profiles, etc. When it is empty, the
-highest download speed seen so far in the stored history is used as the line
-cap. The same setting can be changed from the **Line speed (Mbps)** field on
-the page.
+`line_speed` only drives download percentages and bars (including line cap
+usage); the real peak may stay lower because of SQM, ISP profiles, etc. When it
+is empty, the highest download speed seen so far in the stored history is used
+as the line cap. Upload percentages always use the highest upload speed seen in
+the stored history as their base. The download setting can be changed from the
+**Line speed (download, Mbps)** field on the page.
 
 **Storage (`storage`):** Daily files are written as `YYYY-MM-DD.json` into the
 selected directory.
@@ -422,6 +437,10 @@ uci commit speed_history
   optional image). [html-to-image](https://github.com/bubkoo/html-to-image)
   (MIT) is bundled for the screenshot capture, so the package grows from about
   150 KB to about 540 KB.
+- **1.4.0 note:** The line cap usage box now shows download and upload
+  percentages separately in the same box. Upload percentages are now based on
+  the highest upload speed seen instead of the line speed; the hourly section
+  title and notes clarify the download/upload split.
 
 ### Feedback
 
@@ -453,19 +472,19 @@ uci commit speed_history
 
 ### Limitations
 
-- **Per-device counters are IPv4 only.** IPv6 traffic appears in the totals
+- **Per-device counters are IPv4 only.** IPv6 traffic appears in the WAN speed
   only.
 - Device counters rely on forwarded packets passing through the `nftables`
   `forward` chain. **Software/hardware flow offloading must be off** (the
   OpenWrt default). With offloading enabled, total WAN speed still works but
   the device list may be empty/incomplete.
 - **The router's own traffic** (updates, VPN, downloads on the router) is
-  counted in the totals only and does not appear in the device list.
+  counted in the WAN speed only and does not appear in the device list.
 - Devices using a VPN/tunnel are measured by the traffic passing through the
   tunnel.
-- Values are the highest 1-second samples. Total and device counters are read
+- Values are the highest 1-second samples. WAN and device counters are read
   separately, so in the same moment a device peak can be a few percent above
-  the total peak.
+  the WAN peak.
 - History stays on the router; nothing leaves it unless you send **Feedback**.
   When you do, the message, diagnostics and images are relayed to Telegram via
   a Cloudflare Worker.

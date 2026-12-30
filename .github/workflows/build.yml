@@ -34,10 +34,10 @@ jobs:
           mkdir -p "$work"
           cd "$work"
 
-          curl -fsSL "$base/sha256sums" -o sha256sums
+          curl -fsSL --connect-timeout 20 --max-time 120 --retry 3 --retry-delay 5 "$base/sha256sums" -o sha256sums
           file=$(grep -oE 'openwrt-sdk-[^ *]*x86-64[^ *]*Linux-x86_64\.tar\.(zst|xz)' sha256sums | head -n1)
           test -n "$file"
-          curl -fsSL "$base/$file" -o "$file"
+          curl -fsSL --connect-timeout 20 --max-time 600 --retry 3 --retry-delay 5 "$base/$file" -o "$file"
           grep -F " *$file" sha256sums > sums
           sha256sum -c sums
 

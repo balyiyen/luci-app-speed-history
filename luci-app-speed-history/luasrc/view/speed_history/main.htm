@@ -43,6 +43,10 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
 #sh_page .sh-kpi .v { font-size: 27px; font-weight: 700; line-height: 1.15; margin: 5px 0 2px; font-variant-numeric: tabular-nums; }
 #sh_page .sh-kpi .v small { font-size: 12px; font-weight: 600; opacity: .6; margin-left: 3px; }
 #sh_page .sh-kpi .s { font-size: 11px; opacity: .68; line-height: 1.35; }
+#sh_page .sh-dual { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 5px; }
+#sh_page .sh-dual .v { font-size: 22px; margin: 0 0 1px; white-space: nowrap; }
+#sh_page .sh-dual .sh-track { margin: 5px 0 4px; }
+#sh_page .sh-dual .s { font-size: 10px; }
 #sh_page .sh-lineset { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: -4px 0 14px; font-size: 11px; }
 #sh_page .sh-lineset label { opacity: .72; font-weight: 600; }
 #sh_page .sh-lineset input {
@@ -310,23 +314,24 @@ body.sh-fb-open { overflow: hidden; }
 (function () {
     var API = '<%=luci.dispatcher.build_url("admin", "services", "speed_history", "api")%>';
     var TOKEN = '<%=token%>';
-    var FB_LIB = '<%=resource%>/speed_history/html-to-image.min.js?v=1.3.0';
+    var FB_LIB = '<%=resource%>/speed_history/html-to-image.min.js?v=1.4.0';
     var DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
     var DICT = {
         tr: {
             subtitle: 'günlük hız geçmişi',
-            intro: 'Gün içinde hangi saatte hattın hangi Mbps hızına çıktığını ve hangi cihazın hangi hıza ulaştığını gösterir. Değerler {sec} saniyelik örneklerle ölçülür.',
-            hourlyTitle: 'Saatlik toplam tepe hız',
-            hourlyNote: 'Her satır, o saat içinde {iface} arayüzünde görülen en yüksek toplam hızdır; tüm cihazlar ve router’ın kendi trafiği dahildir. % = {line} Mbps hat hızına oranı.',
+            intro: 'Gün içinde hangi saatte hattın indirme ve yükleme olarak hangi Mbps hızına çıktığını ve hangi cihazın hangi hıza ulaştığını gösterir. Değerler {sec} saniyelik örneklerle ölçülür.',
+            hourlyTitle: 'Saatlik indirme ve yükleme tepe hızı',
+            hourlyNote: 'Her satır, o saat içinde {iface} arayüzünde görülen en yüksek indirme ve yükleme hızını ayrı ayrı gösterir; tüm cihazlar ve router’ın kendi trafiği dahildir. İndirme % = {line} Mbps hat hızına oranı; yükleme % = şimdiye kadar görülen en yüksek yükleme hızına oranı.',
             devicesTitle: 'Cihazlar',
-            devicesNote: 'LAN cihazlarının o gün ulaştığı en yüksek hız. Yalnızca IPv4 trafiği sayılır; router’ın kendi trafiği cihaz listesinde görünmez.',
+            devicesNote: 'LAN cihazlarının o gün ulaştığı en yüksek hız. Yalnızca IPv4 trafiği sayılır; router’ın kendi trafiği cihaz listesinde görünmez. İndirme % = hat hızına, yükleme % = görülen en yüksek yükleme hızına oranı.',
             hour: 'Saat', down: 'İndirme', up: 'Yükleme', device: 'Cihaz',
             peakDown: 'En yüksek indirme', peakUp: 'En yüksek yükleme', lineUse: 'Hat tavanı kullanımı',
             ofLine: 'hat hızına göre %{p}',
+            ofMaxUp: 'görülen en yüksek yüklemeye göre %{p}',
             lineUseSub: '{peak} / {line} Mbps',
             capNote: 'Günün en yüksek indirmesi hat hızına göre',
-            lineSpeedLabel: 'Hat hızı (Mbps)',
+            lineSpeedLabel: 'Hat hızı (indirme, Mbps)',
             lineSpeedSave: 'Kaydet', lineSpeedAuto: 'Otomatik',
             lineSpeedAutoPh: 'Otomatik ({v} Mbps)',
             lineSpeedHint: 'Boş = otomatik: o ana kadar görülen en yüksek indirme ({v} Mbps).',
@@ -410,17 +415,18 @@ body.sh-fb-open { overflow: hidden; }
         },
         en: {
             subtitle: 'daily speed history',
-            intro: 'Shows which hour of the day reached how many Mbps on the line and how fast each device got. Values are sampled every {sec} seconds.',
-            hourlyTitle: 'Hourly total peak speed',
-            hourlyNote: 'Each row is the highest total speed seen on the {iface} interface during that hour; all devices and the router’s own traffic are included. % = share of the {line} Mbps line speed.',
+            intro: 'Shows which hour of the day reached how many Mbps on the line for download and upload separately, and how fast each device got. Values are sampled every {sec} seconds.',
+            hourlyTitle: 'Hourly download and upload peak speed',
+            hourlyNote: 'Each row shows the highest download and upload speed seen on the {iface} interface during that hour, separately; all devices and the router’s own traffic are included. Download % = share of the {line} Mbps line speed; upload % = share of the highest upload speed seen so far.',
             devicesTitle: 'Devices',
-            devicesNote: 'Peak speed reached by LAN devices on that day. Only IPv4 traffic is counted; the router’s own traffic is not listed per device.',
+            devicesNote: 'Peak speed reached by LAN devices on that day. Only IPv4 traffic is counted; the router’s own traffic is not listed per device. Download % uses the line speed; upload % uses the highest upload speed seen so far.',
             hour: 'Hour', down: 'Download', up: 'Upload', device: 'Device',
             peakDown: 'Peak download', peakUp: 'Peak upload', lineUse: 'Line cap usage',
             ofLine: '{p}% of line speed',
+            ofMaxUp: '{p}% of highest upload seen',
             lineUseSub: '{peak} / {line} Mbps',
             capNote: 'Day’s peak download relative to line speed',
-            lineSpeedLabel: 'Line speed (Mbps)',
+            lineSpeedLabel: 'Line speed (download, Mbps)',
             lineSpeedSave: 'Save', lineSpeedAuto: 'Auto',
             lineSpeedAutoPh: 'Auto ({v} Mbps)',
             lineSpeedHint: 'Empty = auto: highest download seen so far ({v} Mbps).',
@@ -513,7 +519,7 @@ body.sh-fb-open { overflow: hidden; }
         days: [],
         data: null,
         config: {
-            line_mbps: 0, max_seen_bps: 0, sample_ms: 1000, interface: '', retention_days: 30, auto_update: true,
+            line_mbps: 0, max_seen_bps: 0, max_seen_ul_bps: 0, sample_ms: 1000, interface: '', retention_days: 30, auto_update: true,
             storage: 'ram', storage_active: 'ram', storage_dir: '', storage_mount: '',
             storage_fallback: false, storage_usb_available: false, storage_usb_mount: '',
             usb_flush_seconds: 600, flush_seconds: 60, last_write_at: '', feedback_url: ''
@@ -618,16 +624,22 @@ body.sh-fb-open { overflow: hidden; }
         return l > 0 ? l : autoLineMbps();
     }
     function lineIsAuto() { return !(lineExplicit() > 0); }
+    // Upload percentages use the highest upload seen so far in the stored
+    // history as their base (the line cap setting is a download speed).
+    function maxUpMbps() {
+        var a = toMbps(state.config.max_seen_ul_bps);
+        return (a && a > 0) ? a : 0;
+    }
     function lineDec(l) {
         if (Math.round(l) === l) return 0;
         if (l >= 10) return 1;
         return Math.abs(l * 10 - Math.round(l * 10)) < 1e-9 ? 1 : 2;
     }
-    function pctOf(bps) {
+    function pctOf(bps, dir) {
         var m = toMbps(bps);
-        var line = lineMbps();
-        if (!line || line <= 0 || m === null) return 0;
-        return m / line * 100;
+        var base = (dir === 'up') ? maxUpMbps() : lineMbps();
+        if (!base || base <= 0 || m === null) return 0;
+        return m / base * 100;
     }
     function fmtPct(p) { return fmtNum(p, 1) + '%'; }
     function peakClass(p) { return p >= 100 ? 'full' : (p >= 90 ? 'near' : ''); }
@@ -772,11 +784,14 @@ body.sh-fb-open { overflow: hidden; }
             if ((num(e.dl) || 0) > maxDl) { maxDl = num(e.dl); maxDlAt = e.dl_at || ''; }
             if ((num(e.ul) || 0) > maxUl) { maxUl = num(e.ul); maxUlAt = e.ul_at || ''; }
         }
-        var dlPct = pctOf(maxDl);
-        var ulPct = pctOf(maxUl);
+        var dlPct = pctOf(maxDl, 'down');
+        var ulPct = pctOf(maxUl, 'up');
         var dlSub = maxDl > 0 ? (t('ofLine', { p: fmtNum(dlPct, 1) }) + (maxDlAt ? ' · ' + maxDlAt : '')) : t('zero');
-        var ulSub = maxUl > 0 ? (t('ofLine', { p: fmtNum(ulPct, 1) }) + (maxUlAt ? ' · ' + maxUlAt : '')) : t('zero');
-        var lineSub = maxDl > 0 ? t('lineUseSub', { peak: fmtNum(toMbps(maxDl), 1), line: lineLabel() }) : t('capNote');
+        var ulSub = maxUl > 0 ? (t('ofMaxUp', { p: fmtNum(ulPct, 1) }) + (maxUlAt ? ' · ' + maxUlAt : '')) : t('zero');
+        var dlLineSub = maxDl > 0 ? t('lineUseSub', { peak: fmtNum(toMbps(maxDl), 1), line: lineLabel() }) : '';
+        var upRef = maxUpMbps();
+        var upRefTxt = upRef > 0 ? fmtNum(upRef, lineDec(upRef)) : '—';
+        var ulLineSub = maxUl > 0 ? t('lineUseSub', { peak: fmtNum(toMbps(maxUl), 1), line: upRefTxt }) : '';
         var html = '';
         html += '<div class="sh-kpi">' +
             '<div class="k"><span class="sh-sq down"></span>' + esc(t('peakDown')) + '</div>' +
@@ -790,9 +805,19 @@ body.sh-fb-open { overflow: hidden; }
             '</div>';
         html += '<div class="sh-kpi">' +
             '<div class="k">' + esc(t('lineUse')) + '</div>' +
-            '<div class="v">' + (maxDl > 0 ? esc(fmtPct(dlPct)) : '<span class="sh-zero">' + esc(t('zero')) + '</span>') + '</div>' +
-            '<div class="sh-track"><div class="sh-fill ' + peakClass(dlPct) + '" style="width:' + barWidth(dlPct).toFixed(1) + '%"></div></div>' +
-            '<div class="s">' + esc(lineSub) + '</div>' +
+            '<div class="sh-dual">' +
+                '<div>' +
+                    '<div class="v sh-down">' + (maxDl > 0 ? '↓ ' + esc(fmtPct(dlPct)) : '<span class="sh-zero">' + esc(t('zero')) + '</span>') + '</div>' +
+                    '<div class="sh-track"><div class="sh-fill ' + peakClass(dlPct) + '" style="width:' + barWidth(dlPct).toFixed(1) + '%"></div></div>' +
+                    (dlLineSub ? '<div class="s">↓ ' + esc(dlLineSub) + '</div>' : '') +
+                '</div>' +
+                '<div>' +
+                    '<div class="v sh-up">' + (maxUl > 0 ? '↑ ' + esc(fmtPct(ulPct)) : '<span class="sh-zero">' + esc(t('zero')) + '</span>') + '</div>' +
+                    '<div class="sh-track"><div class="sh-fill up ' + peakClass(ulPct) + '" style="width:' + barWidth(ulPct).toFixed(1) + '%"></div></div>' +
+                    (ulLineSub ? '<div class="s">↑ ' + esc(ulLineSub) + '</div>' : '') +
+                '</div>' +
+            '</div>' +
+            ((maxDl > 0 || maxUl > 0) ? '' : '<div class="s">' + esc(t('capNote')) + '</div>') +
             '</div>';
         box.innerHTML = html;
     }
@@ -802,7 +827,7 @@ body.sh-fb-open { overflow: hidden; }
         if (n <= 0) {
             return '<div class="sh-cell"><span class="sh-zero">' + esc(t('zero')) + '</span><div class="sh-ctrack"></div></div>';
         }
-        var p = pctOf(n);
+        var p = pctOf(n, dir);
         return '<div class="sh-cell">' +
             '<span class="sh-cval ' + (dir === 'up' ? 'sh-up' : 'sh-down') + '">' + esc(fmtMbps(n)) +
             '<small>' + esc(fmtPct(p)) + '</small></span>' +
@@ -872,7 +897,7 @@ body.sh-fb-open { overflow: hidden; }
     function devNumHtml(bps, at, dir) {
         var n = num(bps) || 0;
         if (n <= 0) return '<div><span class="sh-zero">' + esc(t('zero')) + '</span></div>';
-        var p = pctOf(n);
+        var p = pctOf(n, dir);
         return '<div><span class="sh-dnum ' + (dir === 'up' ? 'sh-up' : 'sh-down') + '">' + (dir === 'up' ? '↑ ' : '↓ ') + esc(fmtMbps(n)) +
             '<small>' + esc(fmtPct(p)) + '</small></span>' +
             (at ? '<span class="sh-dtime">' + esc(at) + '</span>' : '') + '</div>';
@@ -930,7 +955,7 @@ body.sh-fb-open { overflow: hidden; }
         var dn = el('sh_note_devices'); if (dn) dn.textContent = t('devicesNote');
         var tg = el('sh_tg'); if (tg) tg.textContent = t('tg');
         var fn = el('sh_footnote'); if (fn) fn.textContent = t('footnote');
-        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.3.0');
+        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.4.0');
         renderDaySelect();
         renderStatus();
         renderKpis();

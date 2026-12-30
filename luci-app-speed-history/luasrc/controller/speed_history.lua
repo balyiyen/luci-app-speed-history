@@ -11,7 +11,7 @@ local http       = require "luci.http"
 local dispatcher = require "luci.dispatcher"
 local uci        = require("luci.model.uci").cursor()
 
-local VERSION   = "1.3.0"
+local VERSION   = "1.4.0"
 local PKG       = "luci-app-speed-history"
 local CONFIG    = "speed_history"
 local STATE_DIR = "/etc/speed-history"
@@ -196,10 +196,12 @@ local function read_day(days_dir, date)
     return obj
 end
 
--- Highest download throughput (bytes/s) recorded in the stored history so far.
--- Used as the automatic line cap when speed_history.main.line_speed is empty.
-local function max_seen_dl(days_dir)
-    local best = 0
+-- Highest download and upload throughput (bytes/s) recorded in the stored
+-- history so far. The download peak is the automatic line cap when
+-- speed_history.main.line_speed is empty; the upload peak is the base for
+-- upload percentages (the line cap setting is a download speed).
+local function max_seen(days_dir)
+    local best_dl, best_ul = 0, 0
     local today = os.date("%Y-%m-%d")
     local out = sys.exec("ls -1 " .. util.shellquote(days_dir) .. " 2>/dev/null") or ""
     for name in out:gmatch("[^\r\n]+") do
@@ -210,14 +212,16 @@ local function max_seen_dl(days_dir)
                 for i = 1, 24 do
                     local e = day.hourly[i]
                     if type(e) == "table" then
-                        local v = tonumber(e.dl) or 0
-                        if v > best then best = v end
+                        local dl = tonumber(e.dl) or 0
+                        if dl > best_dl then best_dl = dl end
+                        local ul = tonumber(e.ul) or 0
+                        if ul > best_ul then best_ul = ul end
                     end
                 end
             end
         end
     end
-    return best
+    return { dl = best_dl, ul = best_ul }
 end
 
 local function empty_day(date, iface)
@@ -385,6 +389,7 @@ local function diag_payload()
 
     local iface = cfg_str("interface", "")
     if iface == "" then iface = st.iface or "" end
+    local mx = max_seen(eff.dir)
 
     return {
         package = PKG,
@@ -403,7 +408,8 @@ local function diag_payload()
             interface = iface,
             lan_interface = cfg_str("lan_interface", "br-lan"),
             line_speed_mbps = line_speed_cfg(),
-            max_seen_bps = max_seen_dl(eff.dir),
+            max_seen_bps = mx.dl,
+            max_seen_ul_bps = mx.ul,
             sample_ms = cfg_num("sample_ms", 1000),
             retention_days = cfg_num("retention_days", 30),
             auto_update = (uci:get(CONFIG, "main", "auto_update") ~= "0"),
@@ -656,6 +662,7 @@ function action_api()
     local iface = cfg_str("interface", "")
     if iface == "" then iface = st.iface end
     if iface == "" and data and data.iface then iface = data.iface end
+    local mx = max_seen(active_dir)
 
     http.write_json({
         ok = true,
@@ -666,7 +673,8 @@ function action_api()
         config = {
             interface = iface or "",
             line_mbps = line_speed_cfg(),
-            max_seen_bps = max_seen_dl(active_dir),
+            max_seen_bps = mx.dl,
+            max_seen_ul_bps = mx.ul,
             sample_ms = cfg_num("sample_ms", 1000),
             retention_days = cfg_num("retention_days", 30),
             auto_update = (uci:get(CONFIG, "main", "auto_update") ~= "0"),

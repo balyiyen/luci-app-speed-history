@@ -1,0 +1,32 @@
+﻿name: diag
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download speed diagnostics
+        timeout-minutes: 6
+        run: |
+          set +e
+          f="releases/24.10.7/targets/x86/64/openwrt-sdk-24.10.7-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst"
+          fmt='%{http_code} bytes=%{size_download} time=%{time_total}s speed=%{speed_download} B/s\n'
+          echo "== official 32MB range"
+          curl -4 -sS --connect-timeout 10 --max-time 45 -r 0-33554431 -o /dev/null -w "$fmt" "https://downloads.openwrt.org/$f"
+          echo "== princeton 32MB range"
+          curl -4 -sS --connect-timeout 10 --max-time 45 -r 0-33554431 -o /dev/null -w "$fmt" "https://mirror.math.princeton.edu/pub/openwrt/$f"
+          echo "== official 4 parallel 8MB ranges"
+          for i in 0 1 2 3; do
+            s=$((i*8388608)); e=$((s+8388607))
+            curl -4 -sS --connect-timeout 10 --max-time 45 -r $s-$e -o /dev/null -w "par$i: $fmt" "https://downloads.openwrt.org/$f" &
+          done
+          wait
+          echo "== princeton 4 parallel 8MB ranges"
+          for i in 0 1 2 3; do
+            s=$((i*8388608)); e=$((s+8388607))
+            curl -4 -sS --connect-timeout 10 --max-time 45 -r $s-$e -o /dev/null -w "par$i: $fmt" "https://mirror.math.princeton.edu/pub/openwrt/$f" &
+          done
+          wait
+          echo "== done"

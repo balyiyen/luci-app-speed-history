@@ -1,0 +1,26 @@
+﻿name: diag
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Network diagnostics
+        run: |
+          set +e
+          fmt='%{http_code} dns=%{time_namelookup} conn=%{time_connect} tls=%{time_appconnect} ttfb=%{time_starttransfer} total=%{time_total} speed=%{speed_download} size=%{size_download} ip=%{remote_ip}\n'
+          echo "== sha256sums ipv4"
+          curl -4 -sS --connect-timeout 10 --max-time 25 -o /dev/null -w "$fmt" https://downloads.openwrt.org/releases/24.10.7/targets/x86/64/sha256sums
+          echo "== sha256sums ipv6"
+          curl -6 -sS --connect-timeout 10 --max-time 25 -o /dev/null -w "$fmt" https://downloads.openwrt.org/releases/24.10.7/targets/x86/64/sha256sums
+          echo "== dns"
+          getent ahosts downloads.openwrt.org | head -n 8
+          echo "== sdk range 2MB ipv4"
+          curl -4 -sS --connect-timeout 10 --max-time 45 -r 0-2000000 -o /dev/null -w "$fmt" https://downloads.openwrt.org/releases/24.10.7/targets/x86/64/openwrt-sdk-24.10.7-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst
+          echo "== github"
+          curl -4 -sS --connect-timeout 10 --max-time 25 -o /dev/null -w "$fmt" https://github.com/openwrt/openwrt
+          echo "== git ls-remote"
+          timeout 30 git ls-remote https://github.com/openwrt/luci HEAD
+          echo "git_exit=$?"

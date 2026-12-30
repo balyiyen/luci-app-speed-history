@@ -24,7 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Build package (${{ matrix.name }})
+      - name: Download SDK (${{ matrix.name }})
+        id: sdk
+        timeout-minutes: 15
         env:
           OPENWRT_VERSION: ${{ matrix.version }}
         run: |
@@ -34,25 +36,45 @@ jobs:
           mkdir -p "$work"
           cd "$work"
 
-          curl -fsSL --connect-timeout 20 --max-time 120 --retry 3 --retry-delay 5 "$base/sha256sums" -o sha256sums
+          curl_opts=(-fsSL --connect-timeout 15 --speed-limit 10000 --speed-time 30 --retry 4 --retry-delay 5)
+          curl "${curl_opts[@]}" --max-time 60 "$base/sha256sums" -o sha256sums
           file=$(grep -oE 'openwrt-sdk-[^ *]*x86-64[^ *]*Linux-x86_64\.tar\.(zst|xz)' sha256sums | head -n1)
           test -n "$file"
-          curl -fsSL --connect-timeout 20 --max-time 600 --retry 3 --retry-delay 5 "$base/$file" -o "$file"
+          echo "SDK file: $file"
+          curl "${curl_opts[@]}" --max-time 300 "$base/$file" -o "$file"
           grep -F " *$file" sha256sums > sums
           sha256sum -c sums
+          echo "file=$file" >> "$GITHUB_OUTPUT"
 
-          case "$file" in
+      - name: Extract SDK
+        timeout-minutes: 10
+        env:
+          SDK_FILE: ${{ steps.sdk.outputs.file }}
+        run: |
+          set -euo pipefail
+          work="${RUNNER_TEMP}/sdk"
+          cd "$work"
+          case "$SDK_FILE" in
             *.zst)
-              command -v zstd >/dev/null || { sudo apt-get update; sudo apt-get install -y zstd; }
-              tar --zstd -xf "$file"
+              if ! command -v zstd >/dev/null; then
+                sudo env DEBIAN_FRONTEND=noninteractive timeout 120 apt-get update -o Acquire::Retries=2 -o Acquire::http::Timeout=20
+                sudo env DEBIAN_FRONTEND=noninteractive timeout 180 apt-get install -y zstd
+              fi
+              tar --zstd -xf "$SDK_FILE"
               ;;
             *)
-              tar -xf "$file"
+              tar -xf "$SDK_FILE"
               ;;
           esac
-
           sdkdir=$(find "$work" -maxdepth 1 -type d -name 'openwrt-sdk-*' | head -n1)
-          cd "$sdkdir"
+          test -n "$sdkdir"
+          echo "SDKDIR=$sdkdir" >> "$GITHUB_ENV"
+
+      - name: Update feeds
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          cd "$SDKDIR"
 
           # Use https://github.com/openwrt mirrors instead of git.openwrt.org
           sed -E \
@@ -62,10 +84,22 @@ jobs:
             feeds.conf.default > feeds.conf
           echo "src-link speed_history ${GITHUB_WORKSPACE}" >> feeds.conf
 
-          ./scripts/feeds update -a
-          ./scripts/feeds install -p speed_history -f luci-app-speed-history
-          make defconfig
-          make package/luci-app-speed-history/compile V=s -j"$(nproc)"
+          timeout 300 ./scripts/feeds update -a
+          timeout 90 ./scripts/feeds install -p speed_history -f luci-app-speed-history
+
+      - name: Configure
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          cd "$SDKDIR"
+          timeout 150 make defconfig
+
+      - name: Compile package (${{ matrix.name }})
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          cd "$SDKDIR"
+          timeout 780 make package/luci-app-speed-history/compile V=s -j"$(nproc)"
 
           mkdir -p "${GITHUB_WORKSPACE}/artifacts"
           find bin/packages -type f \( -name 'luci-app-speed-history*.ipk' -o -name 'luci-app-speed-history*.apk' \) \

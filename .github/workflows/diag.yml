@@ -7,26 +7,22 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     steps:
-      - name: Download speed diagnostics
-        timeout-minutes: 6
+      - name: Full GET diagnostics
+        timeout-minutes: 4
         run: |
           set +e
           f="releases/24.10.7/targets/x86/64/openwrt-sdk-24.10.7-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst"
+          url="https://downloads.openwrt.org/$f"
           fmt='%{http_code} bytes=%{size_download} time=%{time_total}s speed=%{speed_download} B/s\n'
-          echo "== official 32MB range"
-          curl -4 -sS --connect-timeout 10 --max-time 45 -r 0-33554431 -o /dev/null -w "$fmt" "https://downloads.openwrt.org/$f"
-          echo "== princeton 32MB range"
-          curl -4 -sS --connect-timeout 10 --max-time 45 -r 0-33554431 -o /dev/null -w "$fmt" "https://mirror.math.princeton.edu/pub/openwrt/$f"
-          echo "== official 4 parallel 8MB ranges"
-          for i in 0 1 2 3; do
-            s=$((i*8388608)); e=$((s+8388607))
-            curl -4 -sS --connect-timeout 10 --max-time 45 -r $s-$e -o /dev/null -w "par$i: $fmt" "https://downloads.openwrt.org/$f" &
-          done
-          wait
-          echo "== princeton 4 parallel 8MB ranges"
-          for i in 0 1 2 3; do
-            s=$((i*8388608)); e=$((s+8388607))
-            curl -4 -sS --connect-timeout 10 --max-time 45 -r $s-$e -o /dev/null -w "par$i: $fmt" "https://mirror.math.princeton.edu/pub/openwrt/$f" &
-          done
-          wait
+          echo "== HEAD"
+          curl -4 -fsSIL --connect-timeout 10 --max-time 30 "$url" | tr -d '\r' | grep -i -E 'HTTP/|content-length|accept-ranges|location'
+          echo "head_rc=$?"
+          echo "== full GET 60s limit"
+          curl -4 -sS --connect-timeout 10 --max-time 60 -o /tmp/sdk.bin -w "$fmt" "$url"
+          echo "get_rc=$? size=$(stat -c %s /tmp/sdk.bin 2>/dev/null)"
+          rm -f /tmp/sdk.bin
+          echo "== full GET with -C - (no file)"
+          curl -4 -fL -sS --connect-timeout 10 --max-time 60 -C - -o /tmp/sdk2.bin -w "$fmt" "$url"
+          echo "resume_rc=$? size=$(stat -c %s /tmp/sdk2.bin 2>/dev/null)"
+          rm -f /tmp/sdk2.bin
           echo "== done"

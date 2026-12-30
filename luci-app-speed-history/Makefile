@@ -2,14 +2,15 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-speed-history
-PKG_VERSION:=1.2.1
+PKG_VERSION:=1.3.0
 PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 
 LUCI_TITLE:=Speed History - hourly and per-device peak bandwidth
 LUCI_DESCRIPTION:=Shows which hour of the day hit which total WAN speed and how fast \
  each LAN device got. Samples WAN counters and per-IPv4 nftables counters every second. \
- History is kept in RAM by default; internal flash or USB storage can be selected.
+ History is kept in RAM by default; internal flash or USB storage can be selected. \
+ Includes an anonymous feedback button (text, screenshot, optional image).
 LUCI_DEPENDS:=+luci-base +ucode +ucode-mod-fs +ucode-mod-uci +curl
 LUCI_PKGARCH:=all
 LUCI_MAINTAINER:=balyiyen <balyiyen@users.noreply.github.com>
@@ -40,6 +41,7 @@ rm -f /etc/uci-defaults/99_speed_history_line_speed
 rm -f /etc/uci-defaults/99_speed_history_v120
 rm -rf /usr/share/speed-history
 rm -rf /usr/lib/lua/luci/view/speed_history
+rm -rf /www/luci-static/resources/speed_history
 rm -f /usr/lib/lua/luci/controller/speed_history.lua
 rm -rf /tmp/luci-modulecache
 rm -f /tmp/luci-indexcache /tmp/luci-indexcache.*

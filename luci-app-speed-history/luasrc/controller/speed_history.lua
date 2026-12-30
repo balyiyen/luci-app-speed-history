@@ -11,7 +11,7 @@ local http       = require "luci.http"
 local dispatcher = require "luci.dispatcher"
 local uci        = require("luci.model.uci").cursor()
 
-local VERSION   = "1.2.1"
+local VERSION   = "1.3.0"
 local PKG       = "luci-app-speed-history"
 local CONFIG    = "speed_history"
 local STATE_DIR = "/etc/speed-history"
@@ -23,6 +23,9 @@ local HEARTBEAT = RUN_DIR .. "/heartbeat"
 local REPO      = "balyiyen/luci-app-speed-history"
 local UPDATE_CACHE = RUN_DIR .. "/update-cache.json"
 local DATE_RE   = "^%d%d%d%d%-%d%d%-%d%d$"
+-- Anonymous feedback relay (Cloudflare Worker in feedback-worker/). Empty =
+-- the feedback button is hidden on the page.
+local FEEDBACK_URL = "https://speed-history-feedback.speed-history-feedback-worker.workers.dev/feedback"
 
 function index()
     entry({"admin", "services", "speed_history"},
@@ -340,6 +343,93 @@ local function check_token()
     return token ~= "" and token == (dispatcher.context.authtoken or "")
 end
 
+local function read_trim(path)
+    local raw = fs.readfile(path)
+    if not raw then return "" end
+    return util.trim(raw)
+end
+
+local function openwrt_release()
+    local out = {}
+    local raw = fs.readfile("/etc/openwrt_release")
+    if not raw then return out end
+    for line in raw:gmatch("[^\r\n]+") do
+        local k, v = line:match("^([%w_]+)='([^']*)'")
+        if not k then k, v = line:match('^([%w_]+)="([^"]*)"') end
+        if k then out[k] = v end
+    end
+    return out
+end
+
+-- Sanitised diagnostics for the feedback button. Contains no passwords,
+-- tokens or device names: only package/router versions, settings, storage
+-- state, collector state and the last 30 Speed History log lines.
+local function diag_payload()
+    local rel = openwrt_release()
+    local today = os.date("%Y-%m-%d")
+    local eff = effective_storage()
+    local st = heartbeat()
+    local mounts = external_mounts()
+    local uptime = 0
+    local up_raw = fs.readfile("/proc/uptime")
+    if up_raw then
+        uptime = math.floor(tonumber(up_raw:match("^(%d+%.?%d*)")) or 0)
+    end
+    local last_write_at = ""
+    local ok_stat, fst = pcall(fs.stat, eff.dir .. "/" .. today .. ".json")
+    if ok_stat and type(fst) == "table" and fst.mtime then
+        last_write_at = os.date("%H:%M:%S", fst.mtime)
+    end
+    local logs = util.trim(sys.exec("logread 2>/dev/null | grep -i 'speed[-_]history' | tail -n 30") or "")
+    if #logs > 6000 then logs = logs:sub(-6000) end
+
+    local iface = cfg_str("interface", "")
+    if iface == "" then iface = st.iface or "" end
+
+    return {
+        package = PKG,
+        version = installed_version() or VERSION,
+        router = {
+            model = read_trim("/tmp/sysinfo/model"),
+            board = read_trim("/tmp/sysinfo/board_name"),
+            openwrt = rel.DISTRIB_RELEASE or "",
+            target = rel.DISTRIB_TARGET or "",
+            arch = rel.DISTRIB_ARCH or "",
+            kernel = read_trim("/proc/sys/kernel/osrelease"),
+            uptime_seconds = uptime,
+            local_time = os.date("%Y-%m-%d %H:%M:%S %z")
+        },
+        config = {
+            interface = iface,
+            lan_interface = cfg_str("lan_interface", "br-lan"),
+            line_speed_mbps = line_speed_cfg(),
+            max_seen_bps = max_seen_dl(eff.dir),
+            sample_ms = cfg_num("sample_ms", 1000),
+            retention_days = cfg_num("retention_days", 30),
+            auto_update = (uci:get(CONFIG, "main", "auto_update") ~= "0"),
+            storage = storage_cfg(),
+            usb_flush_seconds = usb_flush_seconds_cfg()
+        },
+        storage = {
+            wanted = eff.wanted or storage_cfg(),
+            active = eff.mode,
+            dir = eff.dir,
+            mount = eff.mount or "",
+            fallback = (eff.fallback == true),
+            flush_seconds = eff.flush_sec or 60,
+            last_write_at = last_write_at,
+            usb_available = (#mounts > 0)
+        },
+        collector = {
+            running = st.running,
+            last_seen_at = st.last_seen_at,
+            age_seconds = st.age,
+            iface = st.iface
+        },
+        recent_logs = logs
+    }
+end
+
 local function handle_post()
     if not check_token() then
         http.status(403, "Forbidden")
@@ -513,6 +603,12 @@ local function handle_post()
         return
     end
 
+    -- Sanitised diagnostics shown/sent by the feedback dialog.
+    if op == "diag" then
+        http.write_json({ status = "ok", diag = diag_payload() })
+        return
+    end
+
     http.status(400, "Bad Request")
     http.write_json({ status = "err", msg = "unknown op" })
 end
@@ -583,7 +679,8 @@ function action_api()
             storage_usb_mount = mounts[1] or "",
             usb_flush_seconds = usb_flush_seconds_cfg(),
             flush_seconds = eff.flush_sec or 60,
-            last_write_at = last_write_at
+            last_write_at = last_write_at,
+            feedback_url = FEEDBACK_URL
         },
         status = {
             running = st.running,

@@ -1,0 +1,6 @@
+{
+  "name": "speed-history-feedback-worker",
+  "private": true,
+  "type": "module",
+  "license": "MIT"
+}

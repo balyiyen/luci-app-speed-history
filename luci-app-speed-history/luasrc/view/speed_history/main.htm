@@ -105,7 +105,11 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
 #sh_page .sh-foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 11px; opacity: .75; flex-wrap: wrap; }
 #sh_page .sh-tg { text-decoration: none; border: 1px solid rgba(127,127,127,.4); border-radius: 7px; padding: 4px 9px; color: inherit; }
 #sh_page .sh-ver { margin-left: auto; font-size: 10px; opacity: .7; }
-#sh_page .sh-upd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(127,127,127,.28); font-size: 11px; }
+#sh_page .sh-upd { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(127,127,127,.28); font-size: 11px; }
+#sh_page .sh-updrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#sh_page .sh-fbrow { margin-top: 8px; padding-top: 8px; border-top: 1px dotted rgba(127,127,127,.22); }
+#sh_page .sh-fbrow.hide { display: none; }
+#sh_page .sh-fbrow .sh-updmsg { opacity: .65; }
 #sh_page .sh-updbtn { cursor: pointer; background: transparent; border: 1px solid rgba(127,127,127,.4); border-radius: 7px; padding: 4px 10px; font: inherit; font-size: 11px; color: inherit; }
 #sh_page .sh-updbtn:hover:not(:disabled) { background: rgba(127,127,127,.1); }
 #sh_page .sh-updbtn:disabled { opacity: .55; cursor: not-allowed; }
@@ -116,7 +120,53 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
 #sh_page .sh-updmsg.err { color: #e67e22; opacity: 1; }
 #sh_page .sh-auto { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; opacity: .8; cursor: pointer; user-select: none; }
 #sh_page .sh-auto input { margin: 0; }
+body.sh-fb-open { overflow: hidden; }
+#sh_fb_modal { position: fixed; inset: 0; z-index: 10050; background: rgba(15,23,42,.5); display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; }
+#sh_fb_modal * { box-sizing: border-box; }
+#sh_fb_modal.hide, #sh_fb_modal .hide { display: none !important; }
+#sh_fb_modal .sh-fbcard { width: 100%; max-width: 640px; max-height: 92vh; overflow: auto; background: #fff; color: #1f2933; border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.35); padding: 14px 16px 12px; font-size: 13px; line-height: 1.45; text-align: left; }
+#sh_fb_modal .sh-fbhead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+#sh_fb_modal .sh-fbhead strong { font-size: 16px; flex: 1 1 auto; }
+#sh_fb_modal .sh-fbx { border: 0; background: transparent; color: #5b6773; font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+#sh_fb_modal .sh-fbx:hover:not(:disabled) { background: #eef1f5; color: #111; }
+#sh_fb_modal .sh-fbx:disabled { opacity: .4; cursor: not-allowed; }
+#sh_fb_modal .sh-fbintro { font-size: 12px; color: #5b6773; margin: 0 0 10px; }
+#sh_fb_modal label.sh-fblbl { display: block; font-size: 11px; font-weight: 700; color: #44505c; margin: 8px 0 4px; }
+#sh_fb_modal textarea { width: 100%; min-height: 96px; max-height: 220px; resize: vertical; border: 1px solid #c8cfd8; border-radius: 8px; padding: 8px 9px; font: inherit; font-size: 13px; color: #1f2933; background: #fff; }
+#sh_fb_modal textarea:focus { outline: 2px solid rgba(52,152,219,.35); border-color: #3498db; }
+#sh_fb_modal textarea:disabled { background: #f4f6f9; }
+#sh_fb_modal .sh-fbchecks { display: flex; flex-direction: column; gap: 5px; margin: 9px 0 6px; }
+#sh_fb_modal .sh-fbchk { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: #33404d; cursor: pointer; margin: 0; font-weight: 400; }
+#sh_fb_modal .sh-fbchk input { margin: 2px 0 0; flex: 0 0 auto; }
+#sh_fb_modal .sh-fbchk.disabled { opacity: .5; cursor: not-allowed; }
+#sh_fb_modal .sh-fbshot { border: 1px solid #dde2e8; border-radius: 8px; padding: 8px; margin-top: 6px; background: #f8fafc; }
+#sh_fb_modal .sh-fbshot img { display: block; max-width: 100%; max-height: 190px; width: auto; height: auto; border: 1px solid #d5dbe2; border-radius: 5px; background: #fff; }
+#sh_fb_modal .sh-fbshot.off img { opacity: .35; }
+#sh_fb_modal .sh-fbmeta { font-size: 11px; color: #5b6773; margin-top: 5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#sh_fb_modal .sh-fberr { color: #c0392b; font-weight: 600; }
+#sh_fb_modal .sh-fbfile { margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+#sh_fb_modal .sh-fbfile label.sh-fbbtn { display: inline-block; margin: 0; }
+#sh_fb_modal .sh-fbfile input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+#sh_fb_modal .sh-fbfile img { max-height: 90px; max-width: 140px; border: 1px solid #d5dbe2; border-radius: 5px; display: block; }
+#sh_fb_modal details.sh-fbdiag { margin-top: 8px; font-size: 11px; color: #44505c; }
+#sh_fb_modal details.sh-fbdiag summary { cursor: pointer; }
+#sh_fb_modal details.sh-fbdiag pre { max-height: 160px; overflow: auto; margin: 6px 0 0; padding: 7px 8px; background: #f4f6f9; border: 1px solid #dde2e8; border-radius: 6px; font-size: 10.5px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+#sh_fb_modal .sh-fbbtns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+#sh_fb_modal .sh-fbbtn { cursor: pointer; border: 1px solid #b9c2cc; background: #f6f8fa; color: #1f2933; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 12px; font-weight: 600; }
+#sh_fb_modal .sh-fbbtn:hover:not(:disabled) { background: #edf1f5; }
+#sh_fb_modal .sh-fbbtn:disabled { opacity: .5; cursor: not-allowed; }
+#sh_fb_modal .sh-fbbtn.primary { background: #2574a9; border-color: #2574a9; color: #fff; }
+#sh_fb_modal .sh-fbbtn.primary:hover:not(:disabled) { background: #1f6391; }
+#sh_fb_modal .sh-fbbtn.small { padding: 3px 8px; font-size: 11px; font-weight: 500; }
+#sh_fb_modal .sh-fbbtn.disabled { opacity: .5; cursor: not-allowed; pointer-events: none; }
+#sh_fb_modal .sh-fbstatus { margin-top: 8px; font-size: 12px; min-height: 18px; }
+#sh_fb_modal .sh-fbstatus.ok { color: #1e8449; font-weight: 600; }
+#sh_fb_modal .sh-fbstatus.err { color: #c0392b; font-weight: 600; }
+#sh_fb_modal .sh-fbhp { position: absolute !important; left: -9999px !important; top: auto !important; width: 1px !important; height: 1px !important; overflow: hidden !important; opacity: 0 !important; pointer-events: none !important; }
 @media (max-width: 560px) {
+    #sh_fb_modal { padding: 8px; align-items: flex-end; }
+    #sh_fb_modal .sh-fbcard { max-height: 94vh; padding: 12px; border-radius: 12px 12px 10px 10px; }
+    #sh_fb_modal .sh-fbshot img { max-height: 140px; }
     #sh_page .sh-spacer { display: none; }
     #sh_page .sh-auto { margin-left: 0; }
     #sh_page .sh-daynav { width: 100%; justify-content: space-between; }
@@ -196,12 +246,63 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
     </div>
 
     <div class="sh-upd" id="sh_upd">
-        <button type="button" class="sh-updbtn" id="sh_upd_btn"></button>
-        <span class="sh-updmsg" id="sh_upd_msg"></span>
-        <label class="sh-auto" id="sh_auto_wrap" for="sh_auto">
-            <input type="checkbox" id="sh_auto">
-            <span id="sh_auto_lbl"></span>
-        </label>
+        <div class="sh-updrow">
+            <button type="button" class="sh-updbtn" id="sh_upd_btn"></button>
+            <span class="sh-updmsg" id="sh_upd_msg"></span>
+            <label class="sh-auto" id="sh_auto_wrap" for="sh_auto">
+                <input type="checkbox" id="sh_auto">
+                <span id="sh_auto_lbl"></span>
+            </label>
+        </div>
+        <div class="sh-updrow sh-fbrow hide" id="sh_fb_row">
+            <button type="button" class="sh-updbtn" id="sh_fb_btn"></button>
+            <span class="sh-updmsg" id="sh_fb_note"></span>
+        </div>
+    </div>
+</div>
+
+<div class="sh-fbmodal hide" id="sh_fb_modal" role="dialog" aria-modal="true" aria-labelledby="sh_fb_title">
+    <div class="sh-fbcard">
+        <div class="sh-fbhead">
+            <strong id="sh_fb_title"></strong>
+            <button type="button" class="sh-fbx" id="sh_fb_close" aria-label="">×</button>
+        </div>
+        <p class="sh-fbintro" id="sh_fb_intro"></p>
+        <input type="text" class="sh-fbhp" id="sh_fb_hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="sh-fblbl" for="sh_fb_text" id="sh_fb_text_lbl"></label>
+        <textarea id="sh_fb_text" maxlength="4000" rows="4"></textarea>
+        <div class="sh-fbchecks">
+            <label class="sh-fbchk" id="sh_fb_shot_lblwrap" for="sh_fb_shot_on">
+                <input type="checkbox" id="sh_fb_shot_on">
+                <span id="sh_fb_shot_lbl"></span>
+            </label>
+            <label class="sh-fbchk" id="sh_fb_diag_lblwrap" for="sh_fb_diag_on">
+                <input type="checkbox" id="sh_fb_diag_on" checked>
+                <span id="sh_fb_diag_lbl"></span>
+            </label>
+        </div>
+        <div class="sh-fbshot hide" id="sh_fb_shot_wrap">
+            <img id="sh_fb_shot_img" alt="">
+            <div class="sh-fbmeta"><span id="sh_fb_shot_state"></span></div>
+        </div>
+        <div class="sh-fbfile" id="sh_fb_file_wrap">
+            <label class="sh-fbbtn small" for="sh_fb_file" id="sh_fb_file_lbl"></label>
+            <input type="file" id="sh_fb_file" accept="image/*">
+            <img id="sh_fb_file_img" class="hide" alt="">
+            <span id="sh_fb_file_name"></span>
+            <button type="button" class="sh-fbbtn small hide" id="sh_fb_file_rm"></button>
+        </div>
+        <div class="sh-fbmeta" id="sh_fb_file_err"></div>
+        <div class="sh-fbmeta" id="sh_fb_privacy"></div>
+        <details class="sh-fbdiag" id="sh_fb_diag_box">
+            <summary id="sh_fb_diag_sum"></summary>
+            <pre id="sh_fb_diag_pre"></pre>
+        </details>
+        <div class="sh-fbstatus" id="sh_fb_status"></div>
+        <div class="sh-fbbtns">
+            <button type="button" class="sh-fbbtn primary" id="sh_fb_send"></button>
+            <button type="button" class="sh-fbbtn" id="sh_fb_cancel"></button>
+        </div>
     </div>
 </div>
 
@@ -209,6 +310,7 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
 (function () {
     var API = '<%=luci.dispatcher.build_url("admin", "services", "speed_history", "api")%>';
     var TOKEN = '<%=token%>';
+    var FB_LIB = '<%=resource%>/speed_history/html-to-image.min.js?v=1.3.0';
     var DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
     var DICT = {
@@ -274,6 +376,35 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
             autoUpdate: 'Otomatik güncelleme (günlük)',
             autoUpdateHint: 'Günde bir kez GitHub Releases denetlenir ve yeni sürüm otomatik kurulur. Ayarlar ve geçmiş korunur.',
             autoUpdateFailed: 'Otomatik güncelleme ayarı kaydedilemedi.',
+            feedbackBtn: 'Geri bildirim',
+            feedbackNote: 'Hesap gerekmez; mesaj ve görsel Telegram üzerinden geliştiriciye iletilir.',
+            feedbackTitle: 'Geri bildirim gönder',
+            feedbackIntro: 'Bir sorun mu var, öneri mi? Yaz ve istersen ekran görüntüsü ekle; mesaj doğrudan geliştiriciye iletilir.',
+            feedbackTextLabel: 'Mesajın',
+            feedbackTextPh: 'Sorunu veya önerini kısaca anlat…',
+            feedbackShotLabel: 'Bu sayfanın ekran görüntüsünü ekle',
+            feedbackShotAlt: 'Sayfa ekran görüntüsü önizlemesi',
+            feedbackShotLoading: 'Ekran görüntüsü hazırlanıyor…',
+            feedbackShotReady: 'Ekran görüntüsü hazır ({kb}); istersen kaldırabilirsin.',
+            feedbackShotFailed: 'Ekran görüntüsü alınamadı; yine de gönderebilirsin.',
+            feedbackDiagLabel: 'Tanılama bilgilerini ekle (sürüm, router modeli, ayarlar, son loglar)',
+            feedbackDiagSummary: 'Gönderilecek tanılama bilgileri',
+            feedbackDiagLoading: 'Tanılama bilgileri hazırlanıyor…',
+            feedbackDiagFailed: 'Tanılama bilgileri alınamadı; mesaj yine de gönderilebilir.',
+            feedbackAttach: 'Görsel ekle (isteğe bağlı)',
+            feedbackAttachRemove: 'Kaldır',
+            feedbackImageBad: 'Bu görsel açılamadı. PNG, JPG veya WebP dene.',
+            feedbackImageTooBig: 'Görsel çok büyük (en fazla 4 MB).',
+            feedbackPrivacy: 'Göndermeden önce ekran görüntüsünde kişisel bilgi olmadığından emin ol.',
+            feedbackSend: 'Gönder',
+            feedbackSending: 'Gönderiliyor…',
+            feedbackCancel: 'Vazgeç',
+            feedbackClose: 'Kapat',
+            feedbackEmpty: 'Önce bir mesaj yaz.',
+            feedbackTooLong: 'Mesaj 4000 karakteri geçemez.',
+            feedbackSent: 'Geri bildirim gönderildi. Teşekkürler!',
+            feedbackFailed: 'Gönderilemedi. İnternet bağlantını kontrol edip tekrar dene.',
+            feedbackRate: 'Çok sık gönderim yapıldı; biraz sonra tekrar dene.',
             pct: '%{v}',
             zero: '—'
         },
@@ -339,6 +470,35 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
             autoUpdate: 'Automatic updates (daily)',
             autoUpdateHint: 'Checks GitHub Releases once a day and installs new versions automatically. Settings and history are kept.',
             autoUpdateFailed: 'Could not save the automatic update setting.',
+            feedbackBtn: 'Feedback',
+            feedbackNote: 'No account needed; text and images are delivered to the maintainer via Telegram.',
+            feedbackTitle: 'Send feedback',
+            feedbackIntro: 'Found a problem or have an idea? Write a message and optionally add a screenshot; it goes straight to the maintainer.',
+            feedbackTextLabel: 'Your message',
+            feedbackTextPh: 'Briefly describe the issue or idea…',
+            feedbackShotLabel: 'Include a screenshot of this page',
+            feedbackShotAlt: 'Page screenshot preview',
+            feedbackShotLoading: 'Preparing screenshot…',
+            feedbackShotReady: 'Screenshot ready ({kb}); you can remove it if you like.',
+            feedbackShotFailed: 'Could not capture a screenshot; you can still send.',
+            feedbackDiagLabel: 'Include diagnostics (version, router model, settings, recent logs)',
+            feedbackDiagSummary: 'Diagnostics that will be sent',
+            feedbackDiagLoading: 'Preparing diagnostics…',
+            feedbackDiagFailed: 'Could not load diagnostics; the message can still be sent.',
+            feedbackAttach: 'Attach image (optional)',
+            feedbackAttachRemove: 'Remove',
+            feedbackImageBad: 'Could not read this image. Try PNG, JPG or WebP.',
+            feedbackImageTooBig: 'Image is too large (max 4 MB).',
+            feedbackPrivacy: 'Before sending, make sure the screenshot has no personal information.',
+            feedbackSend: 'Send',
+            feedbackSending: 'Sending…',
+            feedbackCancel: 'Cancel',
+            feedbackClose: 'Close',
+            feedbackEmpty: 'Write a message first.',
+            feedbackTooLong: 'Message cannot exceed 4000 characters.',
+            feedbackSent: 'Feedback sent. Thank you!',
+            feedbackFailed: 'Could not send. Check your internet connection and try again.',
+            feedbackRate: 'Too many submissions; please try again shortly.',
             pct: '{v}%',
             zero: '—'
         }
@@ -356,7 +516,7 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
             line_mbps: 0, max_seen_bps: 0, sample_ms: 1000, interface: '', retention_days: 30, auto_update: true,
             storage: 'ram', storage_active: 'ram', storage_dir: '', storage_mount: '',
             storage_fallback: false, storage_usb_available: false, storage_usb_mount: '',
-            usb_flush_seconds: 600, flush_seconds: 60, last_write_at: ''
+            usb_flush_seconds: 600, flush_seconds: 60, last_write_at: '', feedback_url: ''
         },
         status: {},
         version: '',
@@ -384,6 +544,25 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
     var storageMsg = '';
     var storageMsgClass = '';
     var storageMsgTimer = null;
+    var fb = {
+        sending: false,
+        sent: false,
+        error: '',
+        shotBusy: false,
+        shotError: '',
+        shotBlob: null,
+        shotUrl: '',
+        imageBlob: null,
+        imageUrl: '',
+        imageName: '',
+        imageError: '',
+        diagBusy: false,
+        diagError: false,
+        diagTouched: false,
+        diagServer: null,
+        libLoading: false,
+        libCbs: []
+    };
 
     function t(k, vars) {
         var s = (DICT[lang] && DICT[lang][k]) || DICT.tr[k] || k;
@@ -751,7 +930,7 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         var dn = el('sh_note_devices'); if (dn) dn.textContent = t('devicesNote');
         var tg = el('sh_tg'); if (tg) tg.textContent = t('tg');
         var fn = el('sh_footnote'); if (fn) fn.textContent = t('footnote');
-        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.2.1');
+        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.3.0');
         renderDaySelect();
         renderStatus();
         renderKpis();
@@ -760,6 +939,7 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         renderHourly();
         renderDevices();
         paintUpdate();
+        paintFeedback();
     }
 
     function api(params) {
@@ -1042,6 +1222,470 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         });
     }
 
+    // --- feedback dialog (anonymous, via Cloudflare Worker -> Telegram) ---
+    function feedbackUrl() {
+        return (state.config && typeof state.config.feedback_url === 'string') ? state.config.feedback_url : '';
+    }
+    function fbKb(n) {
+        return Math.max(1, Math.round((n || 0) / 1024)) + ' KB';
+    }
+    function fbBg() {
+        var c = '';
+        try {
+            c = getComputedStyle(document.body).backgroundColor;
+            if (!c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)') c = getComputedStyle(document.documentElement).backgroundColor;
+        } catch (e) { c = ''; }
+        return (c && c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') ? c : '#ffffff';
+    }
+    function fbLoadLib(cb) {
+        if (window.htmlToImage) { cb(true); return; }
+        if (fb.libLoading) { fb.libCbs.push(cb); return; }
+        fb.libLoading = true;
+        fb.libCbs = [cb];
+        var s = document.createElement('script');
+        s.src = FB_LIB;
+        s.async = true;
+        function done(ok) {
+            fb.libLoading = false;
+            var cbs = fb.libCbs;
+            fb.libCbs = [];
+            for (var i = 0; i < cbs.length; i++) cbs[i](ok);
+        }
+        s.onload = function () { done(!!window.htmlToImage); };
+        s.onerror = function () { done(false); };
+        document.head.appendChild(s);
+    }
+    function fbScaleToBlob(src, bg) {
+        var MAXW = 1400, MAXH = 2800;
+        var w = src.width || 1, h = src.height || 1;
+        var scale = Math.min(1, MAXW / w, MAXH / h);
+        var out = document.createElement('canvas');
+        out.width = Math.max(1, Math.round(w * scale));
+        out.height = Math.max(1, Math.round(h * scale));
+        var ctx = out.getContext('2d');
+        ctx.fillStyle = bg || '#ffffff';
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(src, 0, 0, out.width, out.height);
+        function encode(q) {
+            return new Promise(function (resolve, reject) {
+                out.toBlob(function (b) { b ? resolve(b) : reject(new Error('toBlob')); }, 'image/jpeg', q);
+            });
+        }
+        return encode(0.82).then(function (b) {
+            return b.size > 2500000 ? encode(0.65) : b;
+        });
+    }
+    function fbDropShotUrl() {
+        if (fb.shotUrl) { try { URL.revokeObjectURL(fb.shotUrl); } catch (e) {} }
+        fb.shotUrl = '';
+    }
+    function fbCapture() {
+        if (fb.shotBusy) return;
+        fb.shotBusy = true;
+        fb.shotError = '';
+        fb.shotBlob = null;
+        fbDropShotUrl();
+        paintFeedback();
+        fbLoadLib(function (ok) {
+            var node = el('sh_page');
+            if (!ok || !node || !window.htmlToImage) {
+                fb.shotBusy = false;
+                fb.shotError = 'capture';
+                paintFeedback();
+                return;
+            }
+            var bg = fbBg();
+            var w = Math.max(1, node.offsetWidth || 1);
+            var pr = Math.min(2, Math.max(1, 1600 / w));
+            var p;
+            try {
+                p = window.htmlToImage.toCanvas(node, {
+                    cacheBust: true,
+                    pixelRatio: pr,
+                    backgroundColor: bg
+                });
+            } catch (e) {
+                p = Promise.reject(e);
+            }
+            p.then(function (canvas) {
+                return fbScaleToBlob(canvas, bg);
+            }).then(function (blob) {
+                fb.shotBusy = false;
+                fb.shotBlob = blob;
+                fb.shotUrl = URL.createObjectURL(blob);
+                var cb = el('sh_fb_shot_on');
+                if (cb) cb.checked = true;
+                paintFeedback();
+            }).catch(function () {
+                fb.shotBusy = false;
+                fb.shotError = 'capture';
+                fb.shotBlob = null;
+                fbDropShotUrl();
+                paintFeedback();
+            });
+        });
+    }
+    function fbLoadDiag() {
+        if (fb.diagBusy) return;
+        fb.diagBusy = true;
+        fb.diagError = false;
+        paintFeedback();
+        api({ op: 'diag' }).then(function (d) {
+            if (!d || d.status !== 'ok') throw new Error('diag');
+            fb.diagServer = d.diag || {};
+            fb.diagBusy = false;
+            fb.diagError = false;
+            if (!fb.diagTouched) {
+                var c = el('sh_fb_diag_on');
+                if (c) c.checked = true;
+            }
+            paintFeedback();
+        }).catch(function () {
+            fb.diagBusy = false;
+            fb.diagError = true;
+            fb.diagServer = null;
+            paintFeedback();
+        });
+    }
+    function fbBuildDiag() {
+        var data = state.data || {};
+        var hourly = data.hourly || [];
+        var maxDl = 0, maxUl = 0;
+        for (var h = 0; h < 24; h++) {
+            var e = hourly[h] || {};
+            var dl = num(e.dl) || 0, ul = num(e.ul) || 0;
+            if (dl > maxDl) maxDl = dl;
+            if (ul > maxUl) maxUl = ul;
+        }
+        var devs = data.devices || {};
+        var devCount = 0;
+        for (var k in devs) {
+            if (Object.prototype.hasOwnProperty.call(devs, k)) devCount++;
+        }
+        return {
+            collected_at: new Date().toISOString(),
+            page: {
+                language: lang,
+                package_version: state.version || '',
+                viewport: window.innerWidth + 'x' + window.innerHeight,
+                screen: window.screen ? (window.screen.width + 'x' + window.screen.height) : '',
+                user_agent: navigator.userAgent || ''
+            },
+            view: {
+                date: state.date || '',
+                peak_download_mbps: maxDl > 0 ? Math.round(toMbps(maxDl) * 100) / 100 : 0,
+                peak_upload_mbps: maxUl > 0 ? Math.round(toMbps(maxUl) * 100) / 100 : 0,
+                devices_with_traffic_today: devCount
+            },
+            server: fb.diagServer || null
+        };
+    }
+    function paintFeedback() {
+        var row = el('sh_fb_row');
+        var url = feedbackUrl();
+        if (row) row.classList.toggle('hide', !url);
+        var fbBtn = el('sh_fb_btn');
+        if (fbBtn) {
+            fbBtn.textContent = '💬 ' + t('feedbackBtn');
+            fbBtn.title = t('feedbackNote');
+        }
+        var note = el('sh_fb_note');
+        if (note) note.textContent = t('feedbackNote');
+
+        var title = el('sh_fb_title'); if (title) title.textContent = t('feedbackTitle');
+        var intro = el('sh_fb_intro'); if (intro) intro.textContent = t('feedbackIntro');
+        var close = el('sh_fb_close');
+        if (close) {
+            close.setAttribute('aria-label', t('feedbackClose'));
+            close.disabled = fb.sending;
+        }
+        var ta = el('sh_fb_text');
+        if (ta) {
+            var lbl = el('sh_fb_text_lbl'); if (lbl) lbl.textContent = t('feedbackTextLabel');
+            ta.placeholder = t('feedbackTextPh');
+            ta.disabled = fb.sending;
+        }
+        var shotOn = el('sh_fb_shot_on');
+        var shotLbl = el('sh_fb_shot_lbl');
+        if (shotLbl) shotLbl.textContent = t('feedbackShotLabel');
+        if (shotOn) shotOn.disabled = fb.sending || fb.shotBusy || !fb.shotBlob;
+        var shotWrapLbl = el('sh_fb_shot_lblwrap');
+        if (shotWrapLbl) shotWrapLbl.classList.toggle('disabled', !!(shotOn && shotOn.disabled));
+
+        var diagOn = el('sh_fb_diag_on');
+        var diagLbl = el('sh_fb_diag_lbl');
+        if (diagLbl) diagLbl.textContent = t('feedbackDiagLabel');
+        var diagUnavailable = fb.diagBusy || fb.diagError || !fb.diagServer;
+        if (diagOn) {
+            diagOn.disabled = fb.sending || diagUnavailable;
+            if (diagUnavailable) diagOn.checked = false;
+        }
+        var diagWrapLbl = el('sh_fb_diag_lblwrap');
+        if (diagWrapLbl) diagWrapLbl.classList.toggle('disabled', !!(diagOn && diagOn.disabled));
+
+        var shotWrap = el('sh_fb_shot_wrap');
+        var shotImg = el('sh_fb_shot_img');
+        var shotState = el('sh_fb_shot_state');
+        if (shotWrap) {
+            shotWrap.classList.toggle('hide', !(fb.shotBusy || fb.shotBlob || fb.shotError));
+            shotWrap.classList.toggle('off', !!(shotOn && !shotOn.checked));
+        }
+        if (shotImg) {
+            if (fb.shotBlob && fb.shotUrl) {
+                if (shotImg.getAttribute('src') !== fb.shotUrl) shotImg.src = fb.shotUrl;
+                shotImg.alt = t('feedbackShotAlt');
+                shotImg.style.display = 'block';
+            } else {
+                shotImg.style.display = 'none';
+                shotImg.removeAttribute('src');
+            }
+        }
+        if (shotState) {
+            if (fb.shotBusy) {
+                shotState.textContent = t('feedbackShotLoading');
+                shotState.className = '';
+            } else if (fb.shotBlob) {
+                shotState.textContent = t('feedbackShotReady', { kb: fbKb(fb.shotBlob.size) });
+                shotState.className = '';
+            } else if (fb.shotError) {
+                shotState.textContent = t('feedbackShotFailed');
+                shotState.className = 'sh-fberr';
+            } else {
+                shotState.textContent = '';
+                shotState.className = '';
+            }
+        }
+
+        var fileLbl = el('sh_fb_file_lbl');
+        if (fileLbl) {
+            fileLbl.textContent = '📎 ' + t('feedbackAttach');
+            fileLbl.classList.toggle('disabled', fb.sending);
+        }
+        var fileInp = el('sh_fb_file');
+        if (fileInp) fileInp.disabled = fb.sending;
+        var fileImg = el('sh_fb_file_img');
+        if (fileImg) {
+            if (fb.imageBlob && fb.imageUrl) {
+                if (fileImg.getAttribute('src') !== fb.imageUrl) fileImg.src = fb.imageUrl;
+                fileImg.classList.remove('hide');
+            } else {
+                fileImg.classList.add('hide');
+                fileImg.removeAttribute('src');
+            }
+        }
+        var fileName = el('sh_fb_file_name');
+        if (fileName) fileName.textContent = fb.imageBlob ? (fb.imageName || '') : '';
+        var fileRm = el('sh_fb_file_rm');
+        if (fileRm) {
+            fileRm.textContent = t('feedbackAttachRemove');
+            fileRm.classList.toggle('hide', !fb.imageBlob);
+            fileRm.disabled = fb.sending;
+        }
+        var fileErr = el('sh_fb_file_err');
+        if (fileErr) {
+            fileErr.textContent = fb.imageError || '';
+            fileErr.className = 'sh-fbmeta' + (fb.imageError ? ' sh-fberr' : '');
+        }
+        var privacy = el('sh_fb_privacy');
+        if (privacy) {
+            privacy.textContent = t('feedbackPrivacy');
+            privacy.classList.toggle('hide', !(fb.shotBlob || fb.imageBlob));
+        }
+
+        var diagBox = el('sh_fb_diag_box');
+        var diagSum = el('sh_fb_diag_sum');
+        var diagPre = el('sh_fb_diag_pre');
+        if (diagSum) diagSum.textContent = t('feedbackDiagSummary');
+        if (diagPre) {
+            if (fb.diagBusy) diagPre.textContent = t('feedbackDiagLoading');
+            else if (fb.diagError) diagPre.textContent = t('feedbackDiagFailed');
+            else if (fb.diagServer) {
+                try { diagPre.textContent = JSON.stringify(fbBuildDiag(), null, 2); }
+                catch (e) { diagPre.textContent = ''; }
+            } else diagPre.textContent = '';
+        }
+        if (diagBox) diagBox.classList.toggle('hide', !(fb.diagBusy || fb.diagError || fb.diagServer));
+
+        var status = el('sh_fb_status');
+        if (status) {
+            var stText = fb.error || (fb.sent ? t('feedbackSent') : '');
+            status.textContent = stText;
+            status.className = 'sh-fbstatus' + (fb.error ? ' err' : (fb.sent ? ' ok' : ''));
+        }
+        var send = el('sh_fb_send');
+        if (send) {
+            send.disabled = fb.sending;
+            send.textContent = fb.sending ? '⏳ ' + t('feedbackSending') : '📨 ' + t('feedbackSend');
+        }
+        var cancel = el('sh_fb_cancel');
+        if (cancel) {
+            cancel.textContent = t('feedbackCancel');
+            cancel.disabled = fb.sending;
+        }
+    }
+    function fbOpen() {
+        if (!feedbackUrl() || fb.sending) return;
+        var modal = el('sh_fb_modal');
+        if (!modal) return;
+        fb.sent = false;
+        fb.error = '';
+        modal.classList.remove('hide');
+        document.body.classList.add('sh-fb-open');
+        paintFeedback();
+        fbLoadDiag();
+        fbCapture();
+        var ta = el('sh_fb_text');
+        if (ta) { try { ta.focus(); } catch (e) {} }
+    }
+    function fbClose() {
+        if (fb.sending) return;
+        var modal = el('sh_fb_modal');
+        if (modal) modal.classList.add('hide');
+        document.body.classList.remove('sh-fb-open');
+    }
+    function fbResetImage() {
+        if (fb.imageUrl) { try { URL.revokeObjectURL(fb.imageUrl); } catch (e) {} }
+        fb.imageUrl = '';
+        fb.imageBlob = null;
+        fb.imageName = '';
+        fb.imageError = '';
+        var file = el('sh_fb_file');
+        if (file) file.value = '';
+    }
+    function fbResetAfterSend() {
+        fb.sent = true;
+        fb.error = '';
+        var ta = el('sh_fb_text'); if (ta) ta.value = '';
+        fb.shotBusy = false;
+        fb.shotError = '';
+        fb.shotBlob = null;
+        fbDropShotUrl();
+        fbResetImage();
+        fb.diagBusy = false;
+        fb.diagServer = null;
+        fb.diagError = false;
+        fb.diagTouched = false;
+        paintFeedback();
+        fbLoadDiag();
+    }
+    function fbHandleFile(file) {
+        fbResetImage();
+        if (!file) return;
+        if (!/^image\//.test(file.type || '')) {
+            fb.imageError = t('feedbackImageBad');
+            paintFeedback();
+            return;
+        }
+        if (file.size > 20 * 1024 * 1024) {
+            fb.imageError = t('feedbackImageTooBig');
+            paintFeedback();
+            return;
+        }
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+            try {
+                var MAX = 2000;
+                var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+                if (!w || !h) throw new Error('size');
+                var s = Math.min(1, MAX / w, MAX / h);
+                var c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(w * s));
+                c.height = Math.max(1, Math.round(h * s));
+                var ctx = c.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, c.width, c.height);
+                ctx.drawImage(img, 0, 0, c.width, c.height);
+                c.toBlob(function (blob) {
+                    try { URL.revokeObjectURL(url); } catch (e) {}
+                    if (!blob) { fb.imageError = t('feedbackImageBad'); paintFeedback(); return; }
+                    if (blob.size > 4 * 1024 * 1024) { fb.imageError = t('feedbackImageTooBig'); paintFeedback(); return; }
+                    if (fb.imageUrl) { try { URL.revokeObjectURL(fb.imageUrl); } catch (e) {} }
+                    fb.imageBlob = blob;
+                    fb.imageUrl = URL.createObjectURL(blob);
+                    fb.imageName = file.name || 'image.jpg';
+                    fb.imageError = '';
+                    paintFeedback();
+                }, 'image/jpeg', 0.86);
+            } catch (e) {
+                try { URL.revokeObjectURL(url); } catch (e2) {}
+                fb.imageError = t('feedbackImageBad');
+                paintFeedback();
+            }
+        };
+        img.onerror = function () {
+            try { URL.revokeObjectURL(url); } catch (e) {}
+            fb.imageError = t('feedbackImageBad');
+            paintFeedback();
+        };
+        img.src = url;
+    }
+    function fbSend() {
+        if (fb.sending) return;
+        var url = feedbackUrl();
+        if (!url) return;
+        var ta = el('sh_fb_text');
+        var text = ta ? String(ta.value || '').trim() : '';
+        if (!text) {
+            fb.sent = false;
+            fb.error = t('feedbackEmpty');
+            paintFeedback();
+            if (ta) { try { ta.focus(); } catch (e) {} }
+            return;
+        }
+        if (text.length > 4000) {
+            fb.sent = false;
+            fb.error = t('feedbackTooLong');
+            paintFeedback();
+            return;
+        }
+        var fd = new FormData();
+        fd.append('message', text);
+        fd.append('version', state.version || '');
+        fd.append('lang', lang);
+        var hp = el('sh_fb_hp');
+        fd.append('website', hp ? String(hp.value || '') : '');
+        var diagOn = el('sh_fb_diag_on');
+        if (diagOn && diagOn.checked && fb.diagServer) {
+            try { fd.append('diagnostics', JSON.stringify(fbBuildDiag(), null, 2)); } catch (e) {}
+        }
+        var shotOn = el('sh_fb_shot_on');
+        if (shotOn && shotOn.checked && fb.shotBlob) fd.append('screenshot', fb.shotBlob, 'screenshot.jpg');
+        if (fb.imageBlob) fd.append('image', fb.imageBlob, 'image.jpg');
+        fb.sending = true;
+        fb.sent = false;
+        fb.error = '';
+        paintFeedback();
+        fetch(url, { method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store', body: fd })
+            .then(function (r) {
+                return r.text().then(function (txt) {
+                    var body = {};
+                    try { body = JSON.parse(txt); } catch (e) {}
+                    return { status: r.status, body: body };
+                });
+            })
+            .then(function (res) {
+                if (res.status === 200 && res.body && res.body.ok) {
+                    fb.sending = false;
+                    fbResetAfterSend();
+                    return;
+                }
+                fb.sending = false;
+                fb.sent = false;
+                var err = res.body && res.body.error;
+                if (res.status === 429 || err === 'rate') fb.error = t('feedbackRate');
+                else if (err === 'image_size' || err === 'image_type' || err === 'too_large') fb.error = t('feedbackImageTooBig');
+                else fb.error = t('feedbackFailed');
+                paintFeedback();
+            })
+            .catch(function () {
+                fb.sending = false;
+                fb.sent = false;
+                fb.error = t('feedbackFailed');
+                paintFeedback();
+            });
+    }
+
     // Changing the language also changes the LuCI interface language and
     // reloads the page, so the theme chrome and page content always match.
     function setLang(next) {
@@ -1128,6 +1772,35 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
     if (el('sh_storage_save')) {
         el('sh_storage_save').addEventListener('click', function () { saveStorage(); });
     }
+
+    if (el('sh_fb_btn')) el('sh_fb_btn').addEventListener('click', fbOpen);
+    if (el('sh_fb_close')) el('sh_fb_close').addEventListener('click', fbClose);
+    if (el('sh_fb_cancel')) el('sh_fb_cancel').addEventListener('click', fbClose);
+    if (el('sh_fb_send')) el('sh_fb_send').addEventListener('click', fbSend);
+    if (el('sh_fb_modal')) el('sh_fb_modal').addEventListener('click', function (ev) {
+        if (ev.target === this) fbClose();
+    });
+    document.addEventListener('keydown', function (ev) {
+        if ((ev.key === 'Escape' || ev.keyCode === 27) && el('sh_fb_modal') && !el('sh_fb_modal').classList.contains('hide')) fbClose();
+    });
+    if (el('sh_fb_text')) el('sh_fb_text').addEventListener('input', function () {
+        if (fb.sent || fb.error) {
+            fb.sent = false;
+            fb.error = '';
+            paintFeedback();
+        }
+    });
+    if (el('sh_fb_shot_on')) el('sh_fb_shot_on').addEventListener('change', function () { paintFeedback(); });
+    if (el('sh_fb_diag_on')) el('sh_fb_diag_on').addEventListener('change', function () { fb.diagTouched = true; });
+    if (el('sh_fb_file')) el('sh_fb_file').addEventListener('change', function () {
+        var f = this.files && this.files[0];
+        this.value = '';
+        fbHandleFile(f);
+    });
+    if (el('sh_fb_file_rm')) el('sh_fb_file_rm').addEventListener('click', function () {
+        fbResetImage();
+        paintFeedback();
+    });
 
     el('sh_auto').addEventListener('change', function () {
         if (autoBusy) return;

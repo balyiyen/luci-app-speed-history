@@ -50,6 +50,11 @@ every second and keeps a compact daily history on the router.
 - **Hafif:** Bağımsız çalışır; collectd / `luci-app-statistics` gerektirmez.
 - **Güncelleme:** Sayfanın en altındaki butonla yeni sürüm denetlenir ve tek
   tıkla kurulur. İstenirse günde bir otomatik denetim yapılır.
+- **Geri bildirim:** Sayfanın altındaki **💬 Geri bildirim** butonuyla hesap
+  açmadan geliştiriciye mesaj gönderilir. Sayfanın ekran görüntüsü otomatik
+  hazırlanır (önizlemeli, kaldırılabilir); istenirse cihazdan ayrı bir görsel
+  eklenir. Tanılama bilgileri (sürüm, router modeli, OpenWrt sürümü, ayarlar,
+  son loglar) varsayılan olarak eklenir, göndermeden önce kapatılabilir.
 
 ### Nasıl ölçer?
 
@@ -166,6 +171,37 @@ uci commit speed_history
   sürümlerin hatalı `v1` gün dosyaları ilk kurulumda
   `/etc/speed-history/archive-1.1.0/` klasörüne taşınır; geçmiş temiz başlar
   ve yeni varsayılan depolama RAM olur.
+- **1.3.0 notu:** Anonim geri bildirim butonu eklendi (metin + ekran görüntüsü
+  + isteğe bağlı görsel). Ekran görüntüsü için pakete [html-to-image](https://github.com/bubkoo/html-to-image)
+  (MIT) dahil edildi; paket boyutu bu yüzden ~150 KB'den ~540 KB'ye çıkar.
+
+### Geri bildirim
+
+![Geri bildirim penceresi](docs/speed-history-feedback.jpg)
+
+- Sayfanın altındaki **💬 Geri bildirim** butonuna basınca bir pencere açılır.
+  Pencere açılmadan hemen önce sayfanın ekran görüntüsü arka planda hazırlanır;
+  önizlemesini görür, istemezseniz kutusunu kaldırabilirsiniz. **📎 Görsel
+  ekle** ile cihazınızdan ikinci bir görsel (PNG/JPG/WebP) eklenebilir.
+- **Tanılama bilgilerini ekle** kutusu varsayılan olarak işaretlidir; içeriği
+  penceredeki *Gönderilecek tanılama bilgileri* bölümünden görebilir, tek
+  tıkla kapatabilirsiniz. Tanılama; paket sürümünü, router modelini, OpenWrt
+  sürümünü, ayarları, depolama/toplayıcı durumunu ve son Speed History
+  loglarını içerir. Şifre, token, cihaz adı veya istemci IP'si içermez.
+- **Hesap gerekmez:** Mesajınız tarayıcıdan doğrudan depodaki
+  [`feedback-worker/`](feedback-worker/) Cloudflare Worker'ına gider; Worker
+  mesajı, tanılamayı ve görselleri Telegram botu üzerinden geliştiriciye
+  iletir. Worker hiçbir veriyi saklamaz; Telegram bot token'ı Worker secret'ı
+  olarak tutulur ve pakette/depoda bulunmaz. Gönderim isteğe bağlıdır;
+  butonu hiç kullanmazsanız router'dan dışarıya veri çıkmaz.
+- **Gizlilik:** Ekran görüntüsü sayfada görünen cihaz adları/IP'leri gibi
+  bilgileri içerebilir; göndermeden önce önizlemeye bakın. İstemezseniz
+  ekran görüntüsü kutusunu kaldırın veya o kısmı kapatıp gönderin.
+- **Kendi Worker'ınız:** Kendi Cloudflare hesabınızda kurmak için
+  [`feedback-worker/README.md`](feedback-worker/README.md) adımlarını izleyin
+  ve çıkan adresi `luci-app-speed-history/luasrc/controller/speed_history.lua`
+  içindeki `FEEDBACK_URL` değerine yazın. `FEEDBACK_URL` boşken buton sayfada
+  görünmez.
 
 ### Sınırlamalar
 
@@ -181,7 +217,9 @@ uci commit speed_history
 - Değerler 1 saniyelik örneklerin en yükseğidir. Toplam ve cihaz sayaçları ayrı
   okunduğu için aynı anda bir cihazın tepe değeri toplam tepe değerinden birkaç
   puan yüksek çıkabilir.
-- Geçmiş yalnızca router'da tutulur; dışarıya veri gönderilmez.
+- Geçmiş yalnızca router'da tutulur; siz **Geri bildirim** göndermedikçe
+  dışarıya veri çıkmaz. Gönderirseniz mesaj, tanılama ve görseller Cloudflare
+  Worker üzerinden Telegram'a iletilir.
 
 ### Kaldırma (iz bırakmadan)
 
@@ -219,9 +257,17 @@ python scripts/build-ipk.py   # → dist/luci-app-speed-history.ipk
 GitHub Actions her push'ta ipk (24.10) ve apk (25.12) üretir; `v*` etiketinde
 Releases'e ekler.
 
+Geri bildirim Worker'ının testleri (Telegram çağrıları taklit edilir):
+
+```sh
+node scripts/test-feedback-worker.mjs
+```
+
 ### Lisans
 
-MIT — ayrıntılar [LICENSE](LICENSE).
+MIT — ayrıntılar [LICENSE](LICENSE). Pakete dahil
+[html-to-image](https://github.com/bubkoo/html-to-image) kütüphanesi de MIT
+lisanslıdır (`html-to-image.LICENSE.txt`).
 
 ---
 
@@ -253,6 +299,12 @@ MIT — ayrıntılar [LICENSE](LICENSE).
 - **Lightweight:** Standalone; does not need collectd / `luci-app-statistics`.
 - **Updates:** The button at the bottom of the page checks for a new release
   and installs it in one click. A daily automatic check can be enabled too.
+- **Feedback:** The **💬 Feedback** button at the bottom of the page sends a
+  message to the maintainer without any account. A screenshot of the page is
+  prepared automatically (previewed, removable); an extra image from your
+  device can be attached optionally. Diagnostics (version, router model,
+  OpenWrt release, settings, recent logs) are included by default and can be
+  turned off before sending.
 
 ### How it measures
 
@@ -366,6 +418,38 @@ uci commit speed_history
   `v2`. On the first install, invalid `v1` day files from older versions are
   moved to `/etc/speed-history/archive-1.1.0/`; history starts clean and the
   new default storage is RAM.
+- **1.3.0 note:** An anonymous feedback button was added (text + screenshot +
+  optional image). [html-to-image](https://github.com/bubkoo/html-to-image)
+  (MIT) is bundled for the screenshot capture, so the package grows from about
+  150 KB to about 540 KB.
+
+### Feedback
+
+![Feedback dialog](docs/speed-history-feedback.jpg)
+
+- Press **💬 Feedback** at the bottom of the page to open the dialog. A
+  screenshot of the page is prepared in the background just before the dialog
+  opens; you can preview it and untick the box if you do not want to send it.
+  **📎 Attach image** adds a second image (PNG/JPG/WebP) from your device.
+- **Include diagnostics** is ticked by default; you can inspect the contents
+  under *Diagnostics that will be sent* and turn it off with one click.
+  Diagnostics contain the package version, router model, OpenWrt release,
+  settings, storage/collector state and the last Speed History log lines. They
+  contain no passwords, tokens, device names or client IP addresses.
+- **No account:** Your message goes from the browser straight to the Cloudflare
+  Worker in [`feedback-worker/`](feedback-worker/); the Worker forwards the
+  message, diagnostics and images to the maintainer through a Telegram bot. The
+  Worker stores nothing; the bot token lives in a Worker secret and is never
+  part of the package or this repository. Sending is optional; if you never
+  use the button, nothing leaves your router.
+- **Privacy:** The screenshot can contain information visible on the page,
+  such as device names/IPs; check the preview before sending. If you prefer,
+  untick the screenshot box or close that part of the page before sending.
+- **Self-hosting:** To run the relay in your own Cloudflare account follow
+  [`feedback-worker/README.md`](feedback-worker/README.md) and put the
+  resulting URL into `FEEDBACK_URL` in
+  `luci-app-speed-history/luasrc/controller/speed_history.lua`. While
+  `FEEDBACK_URL` is empty the button is hidden.
 
 ### Limitations
 
@@ -382,7 +466,9 @@ uci commit speed_history
 - Values are the highest 1-second samples. Total and device counters are read
   separately, so in the same moment a device peak can be a few percent above
   the total peak.
-- History stays on the router; nothing is sent anywhere.
+- History stays on the router; nothing leaves it unless you send **Feedback**.
+  When you do, the message, diagnostics and images are relayed to Telegram via
+  a Cloudflare Worker.
 
 ### Uninstall (no leftovers)
 
@@ -420,9 +506,17 @@ python scripts/build-ipk.py   # → dist/luci-app-speed-history.ipk
 GitHub Actions builds an ipk (24.10) and an apk (25.12) on every push and
 attaches them to Releases on `v*` tags.
 
+Tests for the feedback Worker (Telegram calls are mocked):
+
+```sh
+node scripts/test-feedback-worker.mjs
+```
+
 ### Licence
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). The bundled
+[html-to-image](https://github.com/bubkoo/html-to-image) library is MIT
+licensed too (`html-to-image.LICENSE.txt`).
 
 ---
 

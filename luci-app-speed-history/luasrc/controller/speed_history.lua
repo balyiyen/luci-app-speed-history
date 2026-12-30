@@ -11,12 +11,14 @@ local http       = require "luci.http"
 local dispatcher = require "luci.dispatcher"
 local uci        = require("luci.model.uci").cursor()
 
-local VERSION   = "1.1.0"
+local VERSION   = "1.2.0"
 local PKG       = "luci-app-speed-history"
 local CONFIG    = "speed_history"
 local STATE_DIR = "/etc/speed-history"
 local DAYS_DIR  = STATE_DIR .. "/days"
 local RUN_DIR   = "/tmp/speed-history"
+local RAM_DAYS_DIR = RUN_DIR .. "/data/days"
+local STORAGE_STATUS = RUN_DIR .. "/storage.json"
 local HEARTBEAT = RUN_DIR .. "/heartbeat"
 local REPO      = "balyiyen/luci-app-speed-history"
 local UPDATE_CACHE = RUN_DIR .. "/update-cache.json"
@@ -49,10 +51,122 @@ local function line_speed_cfg()
     return v
 end
 
-local function days_list(today)
+local function read_json(path)
+    local raw = fs.readfile(path)
+    if not raw or raw == "" then return nil end
+    local ok, obj = pcall(jsonc.parse, raw)
+    if ok then return obj end
+    return nil
+end
+
+local function storage_cfg()
+    local v = cfg_str("storage", "ram")
+    if v ~= "ram" and v ~= "flash" and v ~= "usb" then v = "ram" end
+    return v
+end
+
+local function usb_flush_seconds_cfg()
+    local v = cfg_num("usb_flush_seconds", 600)
+    v = math.floor(v + 0.5)
+    if v < 60 then v = 60 end
+    if v > 86400 then v = 86400 end
+    return v
+end
+
+local function unescape_mount(s)
+    s = s:gsub("\\040", " "):gsub("\\011", "\t"):gsub("\\012", "\n"):gsub("\\134", "\\")
+    return s
+end
+
+local function is_external_dev(dev)
+    return dev:match("^/dev/sd[a-z]+%d*$") ~= nil
+        or dev:match("^/dev/hd[a-z]+%d*$") ~= nil
+        or dev:match("^/dev/mmcblk[1-9]%d*$") ~= nil
+        or dev:match("^/dev/mmcblk[1-9]%d*p%d+$") ~= nil
+end
+
+local function external_mounts()
+    local out, seen = {}, {}
+    local raw = fs.readfile("/proc/mounts")
+    if not raw then return out end
+    for line in raw:gmatch("[^\n]+") do
+        local dev, mp, fstype = line:match("^(%S+)%s+(%S+)%s+(%S+)")
+        if dev and is_external_dev(dev)
+           and not fstype:match("^(tmpfs|devtmpfs|proc|sysfs|squashfs|overlay|iso9660|udf|autofs|none)$") then
+            mp = unescape_mount(mp)
+            if mp ~= "/" and not seen[mp] and fs.access(mp, "w") then
+                seen[mp] = true
+                out[#out + 1] = mp
+            end
+        end
+    end
+    return out
+end
+
+local function resolve_storage(selected)
+    selected = selected or storage_cfg()
+    if selected == "flash" then
+        return { mode = "flash", wanted = "flash", dir = DAYS_DIR,
+                 flush_sec = 1800, mount = "", fallback = false }
+    end
+    if selected == "usb" then
+        local mounts = external_mounts()
+        if #mounts > 0 then
+            local mp = mounts[1]
+            return { mode = "usb", wanted = "usb", dir = mp .. "/speed-history/days",
+                     flush_sec = usb_flush_seconds_cfg(), mount = mp, fallback = false }
+        end
+        return { mode = "ram", wanted = "usb", dir = RAM_DAYS_DIR,
+                 flush_sec = 60, mount = "", fallback = true }
+    end
+    return { mode = "ram", wanted = "ram", dir = RAM_DAYS_DIR,
+             flush_sec = 60, mount = "", fallback = false }
+end
+
+-- Prefer the directory the collector daemon is actually using (it reports it
+-- in /tmp/speed-history/storage.json), but only when it matches the current
+-- UCI selection. Otherwise derive the effective storage from the config.
+local function effective_storage()
+    local st = read_json(STORAGE_STATUS)
+    if type(st) == "table" and type(st.dir) == "string" and st.dir ~= ""
+       and st.wanted == storage_cfg()
+       and (st.mode == "ram" or st.mode == "flash" or st.mode == "usb") then
+        return {
+            mode = st.mode,
+            wanted = st.wanted,
+            dir = st.dir,
+            flush_sec = tonumber(st.flush_sec) or 60,
+            mount = st.mount or "",
+            fallback = (st.fallback == true)
+        }
+    end
+    return resolve_storage()
+end
+
+local function move_day_files(from_dir, to_dir)
+    if not from_dir or not to_dir or from_dir == to_dir or not fs.access(from_dir) then
+        return
+    end
+    sys.call("mkdir -p " .. util.shellquote(to_dir))
+    if not fs.access(to_dir) then return end
+    local out = sys.exec("ls -1 " .. util.shellquote(from_dir) .. " 2>/dev/null") or ""
+    for name in out:gmatch("[^\r\n]+") do
+        if name:match("^%d%d%d%d%-%d%d%-%d%d%.json$") then
+            local src = from_dir .. "/" .. name
+            local dst = to_dir .. "/" .. name
+            local data = fs.readfile(src)
+            if data then
+                local ok = fs.writefile(dst, data)
+                if ok then fs.unlink(src) end
+            end
+        end
+    end
+end
+
+local function days_list(today, days_dir)
     local days = {}
     local seen = {}
-    local out = sys.exec("ls -1 " .. DAYS_DIR .. " 2>/dev/null") or ""
+    local out = sys.exec("ls -1 " .. util.shellquote(days_dir) .. " 2>/dev/null") or ""
     for name in out:gmatch("[^\r\n]+") do
         local d = name:match("^(%d%d%d%d%-%d%d%-%d%d)%.json$")
         if d and not seen[d] and d <= today then
@@ -67,19 +181,13 @@ local function days_list(today)
     return days
 end
 
-local function read_json(path)
-    local raw = fs.readfile(path)
-    if not raw or raw == "" then return nil end
-    local ok, obj = pcall(jsonc.parse, raw)
-    if ok then return obj end
-    return nil
-end
-
-local function read_day(date)
-    local raw = fs.readfile(DAYS_DIR .. "/" .. date .. ".json")
+local function read_day(days_dir, date)
+    local raw = fs.readfile(days_dir .. "/" .. date .. ".json")
     if not raw or raw == "" then return nil end
     local ok, obj = pcall(jsonc.parse, raw)
     if not ok or type(obj) ~= "table" then return nil end
+    -- Version 1 files were recorded with the old broken interval timer.
+    if tonumber(obj.v) ~= 2 then return nil end
     if type(obj.hourly) ~= "table" then obj.hourly = {} end
     if type(obj.devices) ~= "table" then obj.devices = {} end
     return obj
@@ -87,14 +195,14 @@ end
 
 -- Highest download throughput (bytes/s) recorded in the stored history so far.
 -- Used as the automatic line cap when speed_history.main.line_speed is empty.
-local function max_seen_dl()
+local function max_seen_dl(days_dir)
     local best = 0
     local today = os.date("%Y-%m-%d")
-    local out = sys.exec("ls -1 " .. DAYS_DIR .. " 2>/dev/null") or ""
+    local out = sys.exec("ls -1 " .. util.shellquote(days_dir) .. " 2>/dev/null") or ""
     for name in out:gmatch("[^\r\n]+") do
         local d = name:match("^(%d%d%d%d%-%d%d%-%d%d)%.json$")
         if d and d <= today then
-            local day = read_day(d)
+            local day = read_day(days_dir, d)
             if day and type(day.hourly) == "table" then
                 for i = 1, 24 do
                     local e = day.hourly[i]
@@ -115,7 +223,7 @@ local function empty_day(date, iface)
         hourly[i] = { dl = 0, dl_at = "", ul = 0, ul_at = "" }
     end
     return {
-        v = 1,
+        v = 2,
         day = date,
         iface = iface or "",
         hourly = hourly,
@@ -349,6 +457,52 @@ local function handle_post()
         return
     end
 
+    -- Storage location: ram (default), flash or usb. The collector is
+    -- restarted around the change so its current day is flushed first and
+    -- existing day files can follow the move to the new storage.
+    if op == "storage" then
+        local val = http.formvalue("value") or ""
+        if val ~= "ram" and val ~= "flash" and val ~= "usb" then
+            http.write_json({ status = "err", msg = "storage" })
+            return
+        end
+        local set_usb = nil
+        local raw_min = util.trim(http.formvalue("usb_minutes") or "")
+        if raw_min ~= "" then
+            local m = tonumber((raw_min:gsub(",", ".")))
+            if not m or m ~= m or m < 1 or m > 1440 then
+                http.write_json({ status = "err", msg = "minutes" })
+                return
+            end
+            set_usb = math.floor(m * 60 + 0.5)
+            if set_usb < 60 then set_usb = 60 end
+            if set_usb > 86400 then set_usb = 86400 end
+        end
+        local old_sel = storage_cfg()
+        local old_usb = usb_flush_seconds_cfg()
+        local changed = (old_sel ~= val) or (set_usb ~= nil and set_usb ~= old_usb)
+        if changed then
+            local old_dir = effective_storage().dir
+            uci:set(CONFIG, "main", "storage", val)
+            if set_usb then
+                uci:set(CONFIG, "main", "usb_flush_seconds", tostring(set_usb))
+            end
+            if uci:commit(CONFIG) == false then
+                http.write_json({ status = "err", msg = "commit" })
+                return
+            end
+            sys.call("/etc/init.d/speed_history stop >/dev/null 2>&1")
+            local new_eff = effective_storage()
+            if new_eff.dir ~= old_dir then
+                move_day_files(old_dir, new_eff.dir)
+            end
+            sys.call("/etc/init.d/speed_history start >/dev/null 2>&1")
+        end
+        http.write_json({ status = "ok", storage = val,
+            usb_flush_seconds = set_usb or usb_flush_seconds_cfg() })
+        return
+    end
+
     if op == "autoupdate" then
         local val = (http.formvalue("value") == "1") and "1" or "0"
         uci:set(CONFIG, "main", "auto_update", val)
@@ -378,7 +532,17 @@ function action_api()
         date = today
     end
 
-    local days = days_list(today)
+    local eff = effective_storage()
+    local active_dir = eff.dir
+    local selected = storage_cfg()
+    local mounts = external_mounts()
+    local last_write_at = ""
+    local ok_stat, fst = pcall(fs.stat, active_dir .. "/" .. today .. ".json")
+    if ok_stat and type(fst) == "table" and fst.mtime then
+        last_write_at = os.date("%H:%M:%S", fst.mtime)
+    end
+
+    local days = days_list(today, active_dir)
     local exists = false
     for _, d in ipairs(days) do
         if d == date then exists = true break end
@@ -388,7 +552,7 @@ function action_api()
     end
 
     local st = heartbeat()
-    local data = read_day(date)
+    local data = read_day(active_dir, date)
     if not data and date == today then
         data = empty_day(today, st.iface)
     end
@@ -406,10 +570,20 @@ function action_api()
         config = {
             interface = iface or "",
             line_mbps = line_speed_cfg(),
-            max_seen_bps = max_seen_dl(),
+            max_seen_bps = max_seen_dl(active_dir),
             sample_ms = cfg_num("sample_ms", 1000),
             retention_days = cfg_num("retention_days", 30),
-            auto_update = (uci:get(CONFIG, "main", "auto_update") ~= "0")
+            auto_update = (uci:get(CONFIG, "main", "auto_update") ~= "0"),
+            storage = selected,
+            storage_active = eff.mode,
+            storage_dir = active_dir,
+            storage_mount = eff.mount or "",
+            storage_fallback = (eff.fallback == true),
+            storage_usb_available = (#mounts > 0),
+            storage_usb_mount = mounts[1] or "",
+            usb_flush_seconds = usb_flush_seconds_cfg(),
+            flush_seconds = eff.flush_sec or 60,
+            last_write_at = last_write_at
         },
         status = {
             running = st.running,

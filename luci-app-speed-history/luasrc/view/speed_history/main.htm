@@ -58,6 +58,17 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
 #sh_page .sh-lineset button:hover:not(:disabled) { background: rgba(127,127,127,.1); }
 #sh_page .sh-lineset button:disabled { opacity: .45; cursor: not-allowed; }
 #sh_page .sh-lineset .sh-linehint { opacity: .62; flex: 1 1 180px; min-width: 0; }
+#sh_page .sh-storage { margin-top: -8px; }
+#sh_page .sh-storage select {
+    max-width: 230px; border: 1px solid rgba(127,127,127,.4); border-radius: 7px;
+    padding: 4px 7px; background: transparent; color: inherit; font: inherit; font-size: 11px;
+}
+#sh_page .sh-storage select option { color: #222; background: #fff; }
+#sh_page .sh-storage select:disabled { opacity: .55; }
+#sh_page .sh-storage input { width: 70px; }
+#sh_page .sh-storage .sh-usbwrap { display: inline-flex; align-items: center; gap: 5px; }
+#sh_page .sh-storage .sh-usbwrap.hide { display: none; }
+#sh_page .sh-storage .sh-linehint.sh-warn { opacity: 1; color: #e67e22; font-weight: 600; }
 #sh_page .sh-track { height: 7px; border-radius: 99px; background: rgba(127,127,127,.18); overflow: hidden; margin: 8px 0 5px; }
 #sh_page .sh-fill { height: 100%; border-radius: 99px; background: #3498db; }
 #sh_page .sh-fill.up { background: #27ae60; }
@@ -150,6 +161,22 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         <span class="sh-updmsg" id="sh_line_msg"></span>
     </div>
 
+    <div class="sh-lineset sh-storage" id="sh_storage">
+        <label for="sh_storage_sel" id="sh_storage_lbl"></label>
+        <select id="sh_storage_sel">
+            <option value="ram" id="sh_storage_opt_ram"></option>
+            <option value="flash" id="sh_storage_opt_flash"></option>
+            <option value="usb" id="sh_storage_opt_usb"></option>
+        </select>
+        <span class="sh-usbwrap" id="sh_usb_wrap">
+            <label for="sh_usb_min" id="sh_usb_lbl"></label>
+            <input type="number" id="sh_usb_min" min="1" max="1440" step="1" inputmode="numeric" autocomplete="off">
+        </span>
+        <button type="button" id="sh_storage_save"></button>
+        <span class="sh-linehint" id="sh_storage_hint"></span>
+        <span class="sh-updmsg" id="sh_storage_msg"></span>
+    </div>
+
     <fieldset class="cbi-section">
         <h3 id="sh_h_hourly"></h3>
         <div class="sh-note" id="sh_note_hourly"></div>
@@ -204,6 +231,20 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
             lineSpeedHintAuto: 'Boş = otomatik: o ana kadar görülen en yüksek indirme hızı.',
             lineSpeedSaved: 'Kaydedildi.', lineSpeedFailed: 'Kaydedilemedi.',
             lineSpeedInvalid: '1 ile 100000 Mbps arasında bir değer girin.',
+            storageLabel: 'Veri depolama',
+            storageRam: 'RAM (geçici)',
+            storageFlash: 'Dahili flash (NAND)',
+            storageUsb: 'USB / harici',
+            usbIntervalLabel: 'USB yazma aralığı (dk)',
+            storageSave: 'Kaydet',
+            storageRamHint: 'Veriler RAM’de (geçici) tutulur, 1 dakikada bir RAM’e kaydedilir; yeniden başlatmada silinir.',
+            storageFlashHint: 'Veriler dahili flash’a 30 dakikada bir yazılır; yeniden başlatmada korunur.',
+            storageUsbHint: 'Veriler USB depolamaya {min} dakikada bir yazılır; cihaz çıkarılırsa RAM’e geçilir.',
+            storageUsbFallback: 'USB depolama bulunamadı; geçici olarak RAM kullanılıyor (1 dk).',
+            storageLastWrite: 'Son yazma: {time}',
+            storageSaved: 'Kaydedildi.',
+            storageFailed: 'Depolama ayarı kaydedilemedi.',
+            storageInvalidMinutes: '1 ile 1440 dakika arasında bir değer girin.',
             today: 'Bugün', yesterday: 'Dün',
             running: 'Toplayıcı çalışıyor', stopped: 'Toplayıcı çalışmıyor',
             stoppedHint: 'Başlatmak için: /etc/init.d/speed_history start',
@@ -255,6 +296,20 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
             lineSpeedHintAuto: 'Empty = auto: highest download seen so far.',
             lineSpeedSaved: 'Saved.', lineSpeedFailed: 'Could not save.',
             lineSpeedInvalid: 'Enter a value between 1 and 100000 Mbps.',
+            storageLabel: 'Data storage',
+            storageRam: 'RAM (temporary)',
+            storageFlash: 'Internal flash (NAND)',
+            storageUsb: 'USB / external',
+            usbIntervalLabel: 'USB write interval (min)',
+            storageSave: 'Save',
+            storageRamHint: 'Data stays in RAM (temporary), saved to RAM every 1 minute; lost on reboot.',
+            storageFlashHint: 'Data is written to internal flash every 30 minutes; kept across reboots.',
+            storageUsbHint: 'Data is written to USB storage every {min} minutes; falls back to RAM if removed.',
+            storageUsbFallback: 'USB storage not found; using RAM temporarily (1 min).',
+            storageLastWrite: 'Last write: {time}',
+            storageSaved: 'Saved.',
+            storageFailed: 'Could not save storage setting.',
+            storageInvalidMinutes: 'Enter a value between 1 and 1440 minutes.',
             today: 'Today', yesterday: 'Yesterday',
             running: 'Collector is running', stopped: 'Collector is not running',
             stoppedHint: 'To start it: /etc/init.d/speed_history start',
@@ -297,7 +352,12 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         today: null,
         days: [],
         data: null,
-        config: { line_mbps: 0, max_seen_bps: 0, sample_ms: 1000, interface: '', retention_days: 30, auto_update: true },
+        config: {
+            line_mbps: 0, max_seen_bps: 0, sample_ms: 1000, interface: '', retention_days: 30, auto_update: true,
+            storage: 'ram', storage_active: 'ram', storage_dir: '', storage_mount: '',
+            storage_fallback: false, storage_usb_available: false, storage_usb_mount: '',
+            usb_flush_seconds: 600, flush_seconds: 60, last_write_at: ''
+        },
         status: {},
         version: '',
         loading: false,
@@ -319,6 +379,11 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
     var lineMsg = '';
     var lineMsgClass = '';
     var lineMsgTimer = null;
+    var storageBusy = false;
+    var storageDirty = false;
+    var storageMsg = '';
+    var storageMsgClass = '';
+    var storageMsgTimer = null;
 
     function t(k, vars) {
         var s = (DICT[lang] && DICT[lang][k]) || DICT.tr[k] || k;
@@ -686,11 +751,12 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         var dn = el('sh_note_devices'); if (dn) dn.textContent = t('devicesNote');
         var tg = el('sh_tg'); if (tg) tg.textContent = t('tg');
         var fn = el('sh_footnote'); if (fn) fn.textContent = t('footnote');
-        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.1.0');
+        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.2.0');
         renderDaySelect();
         renderStatus();
         renderKpis();
         paintLine();
+        paintStorage();
         renderHourly();
         renderDevices();
         paintUpdate();
@@ -777,6 +843,112 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
             lineMsg = (e && e.message === 'range') ? t('lineSpeedInvalid') : t('lineSpeedFailed');
             lineMsgClass = 'err';
             paintLine();
+        });
+    }
+
+    function storageMinutes() {
+        var s = num(state.config.usb_flush_seconds);
+        if (!s || s <= 0) s = 600;
+        var m = Math.round(s / 60);
+        return m > 0 ? m : 10;
+    }
+    function storageHint(sel) {
+        var active = state.config.storage_active || 'ram';
+        var text = '', warn = false;
+        if (sel === 'usb') {
+            var inp = el('sh_usb_min');
+            var mv = inp ? num(String(inp.value).trim().replace(',', '.')) : null;
+            var mins = (mv && mv >= 1 && mv <= 1440) ? mv : storageMinutes();
+            var fallback = (state.config.storage === 'usb' && state.config.storage_fallback);
+            if (fallback || !state.config.storage_usb_available) {
+                text = t('storageUsbFallback');
+                warn = true;
+            } else {
+                text = t('storageUsbHint', { min: fmtNum(mins, Math.round(mins) === mins ? 0 : 1) });
+            }
+        } else if (sel === 'flash') {
+            text = t('storageFlashHint');
+        } else {
+            text = t('storageRamHint');
+        }
+        if (sel === active && state.config.last_write_at) {
+            text += ' · ' + t('storageLastWrite', { time: state.config.last_write_at });
+        }
+        return { text: text, warn: warn };
+    }
+    function paintStorage() {
+        var lbl = el('sh_storage_lbl'), sel = el('sh_storage_sel'), wrap = el('sh_usb_wrap');
+        var usbLbl = el('sh_usb_lbl'), usbInp = el('sh_usb_min'), save = el('sh_storage_save');
+        var hint = el('sh_storage_hint'), msg = el('sh_storage_msg');
+        if (!lbl || !sel || !wrap || !usbLbl || !usbInp || !save || !hint || !msg) return;
+        lbl.textContent = t('storageLabel');
+        var o = el('sh_storage_opt_ram'); if (o) o.textContent = t('storageRam');
+        o = el('sh_storage_opt_flash'); if (o) o.textContent = t('storageFlash');
+        o = el('sh_storage_opt_usb'); if (o) o.textContent = t('storageUsb');
+        var selected = state.config.storage || 'ram';
+        if (!storageDirty) sel.value = selected;
+        var curSel = sel.value || selected;
+        sel.disabled = storageBusy;
+        usbLbl.textContent = t('usbIntervalLabel');
+        if (!storageDirty && document.activeElement !== usbInp) {
+            usbInp.value = String(storageMinutes());
+        } else if (usbInp.value === '') {
+            usbInp.value = String(storageMinutes());
+        }
+        var showUsb = (curSel === 'usb');
+        wrap.classList.toggle('hide', !showUsb);
+        usbInp.disabled = storageBusy || !showUsb;
+        save.textContent = t('storageSave');
+        save.disabled = storageBusy;
+        var h = storageHint(curSel);
+        hint.textContent = h.text;
+        hint.className = 'sh-linehint' + (h.warn ? ' sh-warn' : '');
+        msg.className = 'sh-updmsg' + (storageMsgClass ? ' ' + storageMsgClass : '');
+        msg.textContent = storageMsg;
+    }
+    function saveStorage() {
+        if (storageBusy) return;
+        var sel = el('sh_storage_sel');
+        var val = sel ? sel.value : (state.config.storage || 'ram');
+        var params = { op: 'storage', value: val };
+        if (val === 'usb') {
+            var inp = el('sh_usb_min');
+            var raw = String(inp ? inp.value : '').trim().replace(',', '.');
+            var m = Number(raw);
+            if (!raw || !isFinite(m) || m < 1 || m > 1440) {
+                storageMsg = t('storageInvalidMinutes');
+                storageMsgClass = 'err';
+                paintStorage();
+                return;
+            }
+            params.usb_minutes = raw;
+        }
+        if (storageMsgTimer) { clearTimeout(storageMsgTimer); storageMsgTimer = null; }
+        storageBusy = true;
+        storageMsg = '';
+        storageMsgClass = '';
+        paintStorage();
+        api(params).then(function (d) {
+            if (!d || d.status !== 'ok') throw new Error((d && d.msg) || 'failed');
+            storageBusy = false;
+            storageDirty = false;
+            state.config.storage = d.storage || val;
+            if (d.usb_flush_seconds) state.config.usb_flush_seconds = num(d.usb_flush_seconds) || state.config.usb_flush_seconds;
+            storageMsg = t('storageSaved');
+            storageMsgClass = 'ok';
+            paintStorage();
+            load(state.date);
+            storageMsgTimer = setTimeout(function () {
+                storageMsgTimer = null;
+                storageMsg = '';
+                storageMsgClass = '';
+                paintStorage();
+            }, 4000);
+        }).catch(function (e) {
+            storageBusy = false;
+            storageMsg = (e && e.message === 'minutes') ? t('storageInvalidMinutes') : t('storageFailed');
+            storageMsgClass = 'err';
+            paintStorage();
         });
     }
 
@@ -934,6 +1106,27 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
     }
     if (el('sh_line_auto')) {
         el('sh_line_auto').addEventListener('click', function () { saveLine(''); });
+    }
+    if (el('sh_storage_sel')) {
+        el('sh_storage_sel').addEventListener('change', function () {
+            storageDirty = true;
+            storageMsg = '';
+            storageMsgClass = '';
+            if (storageMsgTimer) { clearTimeout(storageMsgTimer); storageMsgTimer = null; }
+            paintStorage();
+        });
+    }
+    if (el('sh_usb_min')) {
+        el('sh_usb_min').addEventListener('input', function () {
+            storageDirty = true;
+            storageMsg = '';
+            storageMsgClass = '';
+            if (storageMsgTimer) { clearTimeout(storageMsgTimer); storageMsgTimer = null; }
+            paintStorage();
+        });
+    }
+    if (el('sh_storage_save')) {
+        el('sh_storage_save').addEventListener('click', function () { saveStorage(); });
     }
 
     el('sh_auto').addEventListener('change', function () {

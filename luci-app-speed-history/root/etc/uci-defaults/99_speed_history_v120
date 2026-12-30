@@ -1,0 +1,42 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Speed History 1.2.0:
+#  - default storage is now RAM (temporary); add storage/usb_flush_seconds to
+#    old configs and drop the obsolete flush_seconds option
+#  - day files written by the old broken interval timer (v1) are archived and
+#    removed from the active history directory so tracking starts clean (v2)
+
+STATE="${IPKG_INSTROOT}/etc/speed-history"
+CFG="${IPKG_INSTROOT}/etc/config/speed_history"
+
+if [ -d "$STATE/days" ]; then
+	for f in "$STATE"/days/*.json; do
+		[ -f "$f" ] || continue
+		if ! grep -Eq '"v"[[:space:]]*:[[:space:]]*2' "$f"; then
+			mkdir -p "$STATE/archive-1.1.0"
+			mv -f "$f" "$STATE/archive-1.1.0/"
+		fi
+	done
+fi
+
+if [ -n "$IPKG_INSTROOT" ]; then
+	[ -f "$CFG" ] || exit 0
+	if ! grep -q "^[[:space:]]*option storage[[:space:]]" "$CFG"; then
+		sed -i "/^config speed_history 'main'[[:space:]]*$/a\\
+\	option storage 'ram'\\
+\	option usb_flush_seconds '600'" "$CFG"
+	fi
+	sed -i "/^[[:space:]]*option flush_seconds[[:space:]]/d" "$CFG"
+	exit 0
+fi
+
+[ -f "$CFG" ] || exit 0
+if [ -z "$(uci -q get speed_history.main.storage)" ]; then
+	uci set speed_history.main.storage='ram'
+fi
+if [ -z "$(uci -q get speed_history.main.usb_flush_seconds)" ]; then
+	uci set speed_history.main.usb_flush_seconds='600'
+fi
+uci -q delete speed_history.main.flush_seconds
+uci commit speed_history
+exit 0

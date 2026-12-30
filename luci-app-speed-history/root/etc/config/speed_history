@@ -4,7 +4,8 @@ config speed_history 'main'
 	option lan_interface 'br-lan'
 	option line_speed ''
 	option sample_ms '1000'
-	option flush_seconds '30'
+	option storage 'ram'
+	option usb_flush_seconds '600'
 	option retention_days '30'
 	option auto_update '1'
 
@@ -12,6 +13,8 @@ config speed_history 'main'
 # lan_interface: LAN bridge that devices sit behind
 # line_speed: line cap in Mbps for "% of line" display; empty = auto (highest download seen so far)
 # sample_ms: sampling interval in ms (250-10000); 1000 = 1-second peak sampling
-# flush_seconds: how often new peaks are written to flash (5-3600)
-# retention_days: days of history kept in /etc/speed-history/days
+# storage: ram (default, temporary, written every 60 s), flash (internal NAND, written every 30 min)
+#          or usb (external storage, default every 10 min, falls back to RAM when absent)
+# usb_flush_seconds: USB write interval in seconds (60-86400; 600 = 10 min)
+# retention_days: days of history kept in the active storage directory
 # auto_update: check GitHub Releases daily and install newer versions (0 = off)

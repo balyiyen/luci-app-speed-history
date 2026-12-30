@@ -41,9 +41,13 @@ every second and keeps a compact daily history on the router.
 - **Sade arayüz:** Tek LuCI sayfası (**Services → Speed History**). Sayfa LuCI
   arayüz diliyle aynı dilde açılır; üstteki 🇹🇷 TR / 🇬🇧 EN butonu hem sayfayı
   hem LuCI menülerini o dile geçirir, böylece sayfada tek dil görünür.
+- **Depolama seçimi:** Günlük veriler varsayılan olarak **RAM**'de tutulur
+  (1 dakikada bir RAM'e kaydedilir, yeniden başlatmada silinir; flaş aşınması
+  olmaz). Sayfadaki **Veri depolama** satırından **Dahili flash (NAND)** (30
+  dakikada bir yazılır) veya **USB / harici** (varsayılan 10 dakika, 1–1440 dk
+  ayarlanabilir) seçilebilir. USB depolama yoksa veya çıkarılırsa otomatik
+  olarak RAM'e düşülür. Saklanan gün sayısı varsayılan 30'dur.
 - **Hafif:** Bağımsız çalışır; collectd / `luci-app-statistics` gerektirmez.
-  Günlük veriler `/etc/speed-history/days/YYYY-MM-DD.json` olarak tutulur
-  (varsayılan 30 gün).
 - **Güncelleme:** Sayfanın en altındaki butonla yeni sürüm denetlenir ve tek
   tıkla kurulur. İstenirse günde bir otomatik denetim yapılır.
 
@@ -57,6 +61,10 @@ every second and keeps a compact daily history on the router.
   sayılır. Cihaz adları DHCP lease, LuCI host hints ve ARP'den çözülür.
 - Her saniye örneklenir; her saat ve cihaz için en yüksek değer ve saati
   saklanır. Değerler byte/sn'den Mbps'ye çevrilir (1 Mbps = 1.000.000 bit/sn).
+- Zaman aralığı monotonic saatle alt-saniye hassasiyetinde ölçülür; hız,
+  sayaç farkının gerçekten geçen süreye bölünmesiyle hesaplanır. Böylece okuma
+  gecikmeleri tepe hızı şişirmez (1.2.0'dan önceki kayıtlar bu hatayı
+  içerdiği için geçersiz sayılır).
 
 ### Kurulum
 
@@ -92,7 +100,8 @@ görünür.
 | `lan_interface` | `br-lan` | Cihazların arkasındaki LAN köprüsü |
 | `line_speed` | *(boş)* | Hat hızı üst sınırı (Mbps); boş = otomatik, o ana kadar görülen en yüksek indirme hızı |
 | `sample_ms` | `1000` | Örnekleme aralığı (ms, 250–10000) |
-| `flush_seconds` | `30` | Yeni tepe değerlerin flaşa yazılma sıklığı (sn, 5–3600) |
+| `storage` | `ram` | Veri depolama: `ram` (geçici, 1 dk'da bir yazılır), `flash` (dahili NAND, 30 dk'da bir) veya `usb` (harici, varsayılan 10 dk) |
+| `usb_flush_seconds` | `600` | `storage=usb` için yazma aralığı (sn, 60–86400; 600 = 10 dk) |
 | `retention_days` | `30` | Saklanan gün sayısı (1–3650) |
 | `auto_update` | `1` | GitHub Releases günlük denetlenip yeni sürüm otomatik kurulsun mu (`0` = kapalı) |
 
@@ -111,6 +120,33 @@ bırakılırsa payda olarak kayıtlı geçmişte o ana kadar görülen en yükse
 hızı kullanılır. Aynı ayar sayfadaki **Hat hızı (Mbps)** alanından da
 yapılabilir.
 
+**Depolama (`storage`):** Günlük dosyalar `YYYY-MM-DD.json` olarak seçilen
+dizine yazılır.
+
+- `ram` *(varsayılan)* — `/tmp/speed-history/data/days`; değişiklik oldukça
+  60 saniyede bir yazılır, yeniden başlatmada kaybolur. Flaşa yazmadığı için
+  aşınma yaratmaz.
+- `flash` — `/etc/speed-history/days`; 30 dakikada bir (ve duruşta/gün
+  dönümünde) yazılır, yeniden başlatmada korunur.
+- `usb` — harici bağlı blok aygıtının (`/dev/sd*`, `/dev/hd*`, ikinci
+  `mmcblk*`) bağlama noktası altında `<mount>/speed-history/days`; varsayılan
+  10 dakikada bir, `usb_flush_seconds` ile 1–1440 dakika arasında
+  ayarlanabilir. USB depolama bulunamazsa veya çıkarılırsa veriler RAM'e
+  (1 dk aralıkla) yazılır; cihaz geri takıldığında eksik gün dosyaları USB'ye
+  kopyalanır.
+
+Depolamayı sayfadaki **Veri depolama** alanından değiştirmek en kolayıdır:
+ayar kaydedilirken servis durdurulur, mevcut gün dosyaları yeni depolamaya
+taşınır ve servis yeniden başlatılır. `uci` ile değiştirirseniz servisi
+yeniden başlatmanız gerekir:
+
+```sh
+uci set speed_history.main.storage='flash'   # ram | flash | usb
+uci set speed_history.main.usb_flush_seconds='900'   # USB için 15 dk
+uci commit speed_history
+/etc/init.d/speed_history restart
+```
+
 ### Güncelleme
 
 - **Elle:** Sayfanın en altındaki **Güncellemeyi denetle** butonu GitHub
@@ -123,10 +159,13 @@ yapılabilir.
   `/tmp/speed-history/auto-update.ok`, sonuç günlüğü
   `/tmp/speed-history/auto-update.log` dosyasındadır. Sayfadaki **Otomatik
   güncelleme (günlük)** kutusuyla açılıp kapatılabilir.
-- Güncellemelerde `/etc/config/speed_history` ayarları ve
-  `/etc/speed-history` geçmişi korunur. Depo henüz yayınlanmadıysa ya da
-  internet yoksa denetim sessizce başarısız olur, mevcut sürüm çalışmaya devam
-  eder.
+- Güncellemelerde `/etc/config/speed_history` ayarları ve geçmiş korunur. Depo
+  henüz yayınlanmadıysa ya da internet yoksa denetim sessizce başarısız olur,
+  mevcut sürüm çalışmaya devam eder.
+- **1.2.0 notu:** Ölçüm hatası düzeltildi ve veri şeması `v2` oldu. Eski
+  sürümlerin hatalı `v1` gün dosyaları ilk kurulumda
+  `/etc/speed-history/archive-1.1.0/` klasörüne taşınır; geçmiş temiz başlar
+  ve yeni varsayılan depolama RAM olur.
 
 ### Sınırlamalar
 
@@ -205,9 +244,13 @@ MIT — ayrıntılar [LICENSE](LICENSE).
   opens in the LuCI interface language; the 🇹🇷 TR / 🇬🇧 EN buttons at the top
   switch both the page and the LuCI menus to that language, so only one
   language is shown at a time.
+- **Storage choice:** Daily data is kept in **RAM** by default (saved to RAM
+  every 1 minute, lost on reboot; no flash wear). The **Data storage** row on
+  the page can switch to **Internal flash (NAND)** (written every 30 minutes)
+  or **USB / external** (default every 10 minutes, adjustable 1–1440 min). If
+  no USB storage is present or it is removed, data automatically falls back to
+  RAM. History is kept for 30 days by default.
 - **Lightweight:** Standalone; does not need collectd / `luci-app-statistics`.
-  Daily data lives in `/etc/speed-history/days/YYYY-MM-DD.json` (30 days by
-  default).
 - **Updates:** The button at the bottom of the page checks for a new release
   and installs it in one click. A daily automatic check can be enabled too.
 
@@ -221,6 +264,10 @@ MIT — ayrıntılar [LICENSE](LICENSE).
   leases, LuCI host hints and ARP.
 - Sampled every second; the highest value and its time are kept per hour and
   per device. Byte/s is converted to Mbps (1 Mbps = 1,000,000 bit/s).
+- Intervals are measured with a monotonic clock at sub-second precision; a
+  rate is the counter delta divided by the time that actually elapsed, so
+  read delays do not inflate peaks (pre-1.2.0 records had that bug and are
+  treated as invalid).
 
 ### Install
 
@@ -255,7 +302,8 @@ After installation it appears under **Services → Speed History**.
 | `lan_interface` | `br-lan` | LAN bridge that devices sit behind |
 | `line_speed` | *(empty)* | Line cap in Mbps; empty = auto, highest download seen so far |
 | `sample_ms` | `1000` | Sampling interval in ms (250–10000) |
-| `flush_seconds` | `30` | How often new peaks are written to flash, in seconds (5–3600) |
+| `storage` | `ram` | Data storage: `ram` (temporary, written every 1 min), `flash` (internal NAND, every 30 min) or `usb` (external, default 10 min) |
+| `usb_flush_seconds` | `600` | Write interval for `storage=usb` in seconds (60–86400; 600 = 10 min) |
 | `retention_days` | `30` | Days of history kept (1–3650) |
 | `auto_update` | `1` | Check GitHub Releases daily and install new versions automatically (`0` = off) |
 
@@ -274,6 +322,30 @@ highest download speed seen so far in the stored history is used as the line
 cap. The same setting can be changed from the **Line speed (Mbps)** field on
 the page.
 
+**Storage (`storage`):** Daily files are written as `YYYY-MM-DD.json` into the
+selected directory.
+
+- `ram` *(default)* — `/tmp/speed-history/data/days`; written every 60 seconds
+  while there are changes, lost on reboot. No flash wear.
+- `flash` — `/etc/speed-history/days`; written every 30 minutes (plus on stop
+  and at midnight), kept across reboots.
+- `usb` — `<mount>/speed-history/days` on an attached external block device
+  (`/dev/sd*`, `/dev/hd*`, secondary `mmcblk*`); default every 10 minutes,
+  adjustable from 1 to 1440 minutes via `usb_flush_seconds`. If no USB storage
+  is found or it is unplugged, data falls back to RAM (every 1 min); when the
+  device returns, missing day files are copied to it.
+
+The easiest way is the **Data storage** row on the page: when you save, the
+service is stopped, existing day files are moved to the new storage and the
+service is started again. If you change it with `uci`, restart the service:
+
+```sh
+uci set speed_history.main.storage='flash'   # ram | flash | usb
+uci set speed_history.main.usb_flush_seconds='900'   # 15 min for USB
+uci commit speed_history
+/etc/init.d/speed_history restart
+```
+
 ### Updates
 
 - **Manual:** The **Check for updates** button at the bottom of the page asks
@@ -287,9 +359,13 @@ the page.
   daily check is stamped in `/tmp/speed-history/auto-update.ok` and logged to
   `/tmp/speed-history/auto-update.log`. The **Automatic updates (daily)** box
   on the page toggles it.
-- Upgrades keep `/etc/config/speed_history` settings and `/etc/speed-history`
-  history. If the repository is not published yet or there is no internet, the
-  check fails quietly and the current version keeps running.
+- Upgrades keep `/etc/config/speed_history` settings and history. If the
+  repository is not published yet or there is no internet, the check fails
+  quietly and the current version keeps running.
+- **1.2.0 note:** The measurement bug was fixed and the data schema is now
+  `v2`. On the first install, invalid `v1` day files from older versions are
+  moved to `/etc/speed-history/archive-1.1.0/`; history starts clean and the
+  new default storage is RAM.
 
 ### Limitations
 

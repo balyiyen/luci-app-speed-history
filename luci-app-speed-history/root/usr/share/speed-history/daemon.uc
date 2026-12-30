@@ -9,21 +9,31 @@
 //     interface is counted, so LAN-to-LAN and router-originated traffic do not
 //     pollute the device list.
 //
-// Data is kept in /etc/speed-history/days/YYYY-MM-DD.json as hourly peak
-// throughput (bytes/second) and per-device daily peaks (bytes/second).
+// History is kept as YYYY-MM-DD.json files with hourly peak throughput
+// (bytes/second) and per-device daily peaks (bytes/second). The storage
+// location is selectable:
+//   ram   - /tmp/speed-history/data/days (default, temporary, written every 60 s)
+//   flash - /etc/speed-history/days (internal NAND, written every 30 min)
+//   usb   - <external mount>/speed-history/days (default every 10 min,
+//           configurable; falls back to RAM when no USB storage is mounted)
 
-import { access, mkdir, writefile, readfile, rename, unlink, lsdir, popen } from 'fs';
+import { access, stat, mkdir, writefile, readfile, rename, unlink, lsdir, popen } from 'fs';
 import { cursor } from 'uci';
 
 let TABLE = 'speed_history';
 let STATE_DIR = '/etc/speed-history';
-let DAYS_DIR = STATE_DIR + '/days';
+let FLASH_DAYS_DIR = STATE_DIR + '/days';
 let RUN_DIR = '/tmp/speed-history';
+let RAM_DAYS_DIR = RUN_DIR + '/data/days';
 let STOP_FLAG = RUN_DIR + '/stop';
 let HEARTBEAT = RUN_DIR + '/heartbeat';
+let STORAGE_STATUS = RUN_DIR + '/storage.json';
 let NFT_SCRIPT = RUN_DIR + '/setup.nft';
 let HOST_REFRESH_SEC = 30;
 let HEARTBEAT_SEC = 2;
+let STORAGE_CHECK_SEC = 30;
+let RAM_FLUSH_SEC = 60;
+let FLASH_FLUSH_SEC = 1800;
 let AUTO_UPDATE_DELAY = 90;
 let AUTO_UPDATE_INTERVAL = 86400;
 let AUTO_UPDATE_RETRY = 21600;
@@ -33,11 +43,13 @@ let cfg = {
 	lan_interface: 'br-lan',
 	line_speed: 0,
 	sample_ms: 1000,
-	flush_seconds: 30,
+	storage: 'ram',
+	usb_flush_seconds: 600,
 	retention_days: 30,
 	auto_update: true
 };
 
+let storage = null;
 let wan = '';
 let lan = 'br-lan';
 let table_key = '';
@@ -46,13 +58,15 @@ let dirty = false;
 let last_flush = 0;
 let last_hb = -100;
 let last_hosts = 0;
+let last_storage_check = 0;
 let hosts = { ip2mac: {}, mac2name: {} };
 let hosts_loaded = false;
 let last_wan = null;
+let last_wan_mono = null;
+let last_nft_mono = null;
 let prev_up = {};
 let prev_down = {};
 let last_poll_ok = false;
-let last_mono = null;
 let last_iface_check = 0;
 let last_setup_try = -100;
 let last_setup_log = -100;
@@ -83,8 +97,11 @@ function spawn_auto_update() {
 }
 
 function mono_now() {
-	let c = clock();
-	return c[0] + (c[1] / 1000000000);
+	// Monotonic clock with sub-second precision. clock() alone uses integer
+	// arithmetic in ucode, which truncated the interval to whole seconds and
+	// inflated peak rates whenever a loop took slightly longer than 1 s.
+	let c = clock(true);
+	return c[0] + c[1] * 1e-9;
 }
 
 function date_of(lt) {
@@ -129,11 +146,168 @@ function load_cfg() {
 		c.lan_interface = 'br-lan';
 	c.line_speed = uci_num(u, 'line_speed', 0, 0, 100000);
 	c.sample_ms = uci_num(u, 'sample_ms', 1000, 250, 10000);
-	c.flush_seconds = uci_num(u, 'flush_seconds', 30, 5, 3600);
+	c.storage = uci_str(u, 'storage', 'ram');
+	if (c.storage != 'ram' && c.storage != 'flash' && c.storage != 'usb')
+		c.storage = 'ram';
+	c.usb_flush_seconds = uci_num(u, 'usb_flush_seconds', 600, 60, 86400);
 	c.retention_days = uci_num(u, 'retention_days', 30, 1, 3650);
 	let au = uci_str(u, 'auto_update', '1');
 	c.auto_update = !(au == '0' || au == 'false' || au == 'off');
 	return c;
+}
+
+function is_dir(path) {
+	let st = null;
+	try {
+		st = stat(path);
+	} catch (e) {
+		st = null;
+	}
+	return st != null && st.type == 'directory';
+}
+
+function mkdir_p(path, mode) {
+	if (!path || path == '/')
+		return true;
+	if (is_dir(path))
+		return true;
+	if (access(path))
+		return false;
+	let cur = '';
+	for (let part in split(path, '/')) {
+		if (part == '')
+			continue;
+		cur += '/' + part;
+		if (is_dir(cur))
+			continue;
+		if (!access(cur)) {
+			try {
+				mkdir(cur, mode);
+			} catch (e) {
+			}
+		}
+		if (!is_dir(cur))
+			return false;
+	}
+	return true;
+}
+
+function ensure_dir(path) {
+	return mkdir_p(path, 493);
+}
+
+function unescape_mount(s) {
+	s = replace(s, /\\040/g, ' ');
+	s = replace(s, /\\011/g, '\t');
+	s = replace(s, /\\012/g, '\n');
+	s = replace(s, /\\134/g, '\\');
+	return s;
+}
+
+function is_external_dev(dev) {
+	return match(dev, /^\/dev\/sd[a-z]+[0-9]*$/) != null ||
+	       match(dev, /^\/dev\/hd[a-z]+[0-9]*$/) != null ||
+	       match(dev, /^\/dev\/mmcblk[1-9][0-9]*(p[0-9]+)?$/) != null;
+}
+
+function external_mounts() {
+	let raw = readfile('/proc/mounts');
+	let out = [];
+	if (raw == null)
+		return out;
+	for (let line in split(raw, '\n')) {
+		let m = match(line, /^([^ \t]+)[ \t]+([^ \t]+)[ \t]+([^ \t]+)/);
+		if (!m)
+			continue;
+		let dev = m[1];
+		let mp = unescape_mount(m[2]);
+		let fstype = m[3];
+		if (!is_external_dev(dev))
+			continue;
+		if (match(fstype, /^(tmpfs|devtmpfs|proc|sysfs|squashfs|overlay|iso9660|udf|autofs|none)$/) != null)
+			continue;
+		if (mp == '/' || !is_dir(mp))
+			continue;
+		push(out, mp);
+	}
+	return out;
+}
+
+function resolve_storage() {
+	let wanted = cfg.storage;
+	if (wanted == 'flash') {
+		return {
+			mode: 'flash', wanted: 'flash', dir: FLASH_DAYS_DIR,
+			flush_sec: FLASH_FLUSH_SEC, mount: '', fallback: false
+		};
+	}
+	if (wanted == 'usb') {
+		for (let mp in external_mounts()) {
+			let root = mp + '/speed-history';
+			let dir = root + '/days';
+			if (ensure_dir(root) && ensure_dir(dir)) {
+				return {
+					mode: 'usb', wanted: 'usb', dir: dir,
+					flush_sec: cfg.usb_flush_seconds, mount: mp, fallback: false
+				};
+			}
+		}
+		return {
+			mode: 'ram', wanted: 'usb', dir: RAM_DAYS_DIR,
+			flush_sec: RAM_FLUSH_SEC, mount: '', fallback: true
+		};
+	}
+	return {
+		mode: 'ram', wanted: 'ram', dir: RAM_DAYS_DIR,
+		flush_sec: RAM_FLUSH_SEC, mount: '', fallback: false
+	};
+}
+
+function save_storage_status() {
+	if (!storage)
+		return;
+	let obj = {
+		mode: storage.mode,
+		wanted: storage.wanted,
+		dir: storage.dir,
+		flush_sec: storage.flush_sec,
+		mount: storage.mount || '',
+		fallback: storage.fallback ? true : false,
+		ts: time()
+	};
+	let tmp = STORAGE_STATUS + '.tmp';
+	try {
+		if (writefile(tmp, sprintf('%J', obj)))
+			rename(tmp, STORAGE_STATUS);
+	} catch (e) {
+	}
+}
+
+function copy_days_missing(old_dir, new_dir) {
+	if (!old_dir || !new_dir || old_dir == new_dir || !is_dir(old_dir))
+		return;
+	if (!ensure_dir(new_dir))
+		return;
+	let files = lsdir(old_dir);
+	if (type(files) != 'array')
+		return;
+	for (let f in files) {
+		if (match(f, /^[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$/) == null)
+			continue;
+		let dst = new_dir + '/' + f;
+		if (access(dst))
+			continue;
+		let data = readfile(old_dir + '/' + f);
+		if (data == null)
+			continue;
+		let tmp = dst + '.tmp';
+		try {
+			if (writefile(tmp, data))
+				rename(tmp, dst);
+		} catch (e) {
+			unlink(tmp);
+		}
+	}
 }
 
 function detect_wan() {
@@ -147,7 +321,7 @@ function detect_wan() {
 }
 
 function day_path(ds) {
-	return DAYS_DIR + '/' + ds + '.json';
+	return storage.dir + '/' + ds + '.json';
 }
 
 function new_day(ds) {
@@ -155,7 +329,7 @@ function new_day(ds) {
 	for (let i = 0; i < 24; i++)
 		push(hourly, { dl: 0, dl_at: '', ul: 0, ul_at: '' });
 	return {
-		v: 1,
+		v: 2,
 		day: ds,
 		iface: wan,
 		hourly: hourly,
@@ -178,7 +352,9 @@ function read_json(path) {
 
 function load_day(ds) {
 	let obj = read_json(day_path(ds));
-	if (type(obj) != 'object' || obj.day != ds || type(obj.hourly) != 'array' || length(obj.hourly) != 24)
+	// Version 1 files were recorded with the old broken interval timer and are
+	// ignored (the 1.2.0 migration archives them out of the active days dir).
+	if (type(obj) != 'object' || obj.day != ds || obj.v != 2 || type(obj.hourly) != 'array' || length(obj.hourly) != 24)
 		return null;
 	if (type(obj.devices) != 'object')
 		obj.devices = {};
@@ -207,19 +383,25 @@ function load_day(ds) {
 		if (!d.dl_at) d.dl_at = '';
 		if (!d.ul_at) d.ul_at = '';
 	}
-	obj.v = 1;
+	obj.v = 2;
 	return obj;
 }
 
 function flush_day(force) {
-	if (!day)
+	if (!day || !storage)
 		return;
 	if (!dirty && !force)
 		return;
 	let now = time();
 	day.updated = now;
+	day.v = 2;
 	if (wan != '')
 		day.iface = wan;
+	if (!ensure_dir(storage.dir)) {
+		last_flush = now;
+		print('speed-history: storage directory unavailable: ', storage.dir, '\n');
+		return;
+	}
 	let path = day_path(day.day);
 	let tmp = path + '.tmp';
 	let ok = false;
@@ -232,6 +414,7 @@ function flush_day(force) {
 	}
 	if (!ok) {
 		unlink(tmp);
+		last_flush = now;
 		print('speed-history: failed to write ', path, '\n');
 		return;
 	}
@@ -240,14 +423,16 @@ function flush_day(force) {
 }
 
 function prune_days() {
+	if (!storage)
+		return;
 	let cutoff = date_of(localtime(time() - ((cfg.retention_days - 1) * 86400)));
-	let files = lsdir(DAYS_DIR);
+	let files = lsdir(storage.dir);
 	if (type(files) != 'array')
 		return;
 	for (let f in files) {
 		let m = match(f, /^(\d{4}-\d{2}-\d{2})\.json$/);
 		if (m && m[1] < cutoff)
-			unlink(DAYS_DIR + '/' + f);
+			unlink(storage.dir + '/' + f);
 	}
 }
 
@@ -518,21 +703,20 @@ function cleanup_nft() {
 }
 
 function main() {
-	if (!access(STATE_DIR))
-		mkdir(STATE_DIR, 493);
-	if (!access(DAYS_DIR))
-		mkdir(DAYS_DIR, 493);
-	if (!access(RUN_DIR))
-		mkdir(RUN_DIR, 493);
-
+	ensure_dir(RUN_DIR);
 	unlink(STOP_FLAG);
 	unlink(NFT_SCRIPT);
+	unlink(STORAGE_STATUS);
 
 	cfg = load_cfg();
 	lan = cfg.lan_interface;
 	wan = cfg.interface;
 	if (wan != '' && !valid_ifname(wan))
 		wan = '';
+
+	storage = resolve_storage();
+	ensure_dir(storage.dir);
+	save_storage_status();
 
 	let now = time();
 	let today = date_of(localtime(now));
@@ -541,7 +725,10 @@ function main() {
 		day = new_day(today);
 		dirty = true;
 		flush_day(true);
+	} else {
+		last_flush = now;
 	}
+	last_storage_check = now;
 
 	refresh_hosts();
 	prune_days();
@@ -549,16 +736,18 @@ function main() {
 	if (wan == '' && cfg.interface == '')
 		wan = detect_wan();
 
-	print('speed-history: started (wan=', wan, ', lan=', lan, ', sample_ms=', cfg.sample_ms, ', auto_update=', cfg.auto_update, ')\n');
+	print('speed-history: started (wan=', wan, ', lan=', lan, ', sample_ms=', cfg.sample_ms,
+		', storage=', storage.mode, ' [', storage.dir, '], auto_update=', cfg.auto_update, ')\n');
 
 	while (true) {
 		let loop_start = mono_now();
 		let loop_wall = time();
 
 		if (access(STOP_FLAG)) {
-			flush_day(true);
+			flush_day(false);
 			cleanup_nft();
 			unlink(HEARTBEAT);
+			unlink(STORAGE_STATUS);
 			unlink(STOP_FLAG);
 			print('speed-history: stopped\n');
 			break;
@@ -567,15 +756,38 @@ function main() {
 		let lt = localtime(loop_wall);
 		let today_now = date_of(lt);
 		if (!day || day.day != today_now) {
-			if (day)
-				flush_day(true);
+			flush_day(false);
 			day = load_day(today_now);
 			if (!day) {
 				day = new_day(today_now);
 				dirty = true;
 				flush_day(true);
+			} else {
+				last_flush = loop_wall;
 			}
 			prune_days();
+		}
+
+		// Re-check the selected storage (USB mount may appear/disappear).
+		if (loop_wall - last_storage_check >= STORAGE_CHECK_SEC) {
+			last_storage_check = loop_wall;
+			let ns = resolve_storage();
+			if (ns.dir != storage.dir) {
+				flush_day(false);
+				let old_dir = storage.dir;
+				storage = ns;
+				copy_days_missing(old_dir, storage.dir);
+				ensure_dir(storage.dir);
+				save_storage_status();
+				dirty = true;
+				last_flush = 0;
+				prune_days();
+				print('speed-history: storage switched to ', storage.mode, ' (', storage.dir, ')\n');
+			} else if (ns.mode != storage.mode || ns.flush_sec != storage.flush_sec ||
+			           ns.fallback != storage.fallback || ns.mount != storage.mount) {
+				storage = ns;
+				save_storage_status();
+			}
 		}
 
 		// Auto-detect the WAN interface when left empty in UCI.
@@ -587,7 +799,8 @@ function main() {
 				table_key = '';
 				last_poll_ok = false;
 				last_wan = null;
-				last_mono = null;
+				last_wan_mono = null;
+				last_nft_mono = null;
 				prev_up = {};
 				prev_down = {};
 			}
@@ -601,7 +814,8 @@ function main() {
 					table_key = wan + '|' + lan;
 					last_poll_ok = false;
 					last_wan = null;
-					last_mono = null;
+					last_wan_mono = null;
+					last_nft_mono = null;
 					prev_up = {};
 					prev_down = {};
 				} else {
@@ -618,29 +832,37 @@ function main() {
 		}
 
 		let nft = null;
+		let nft_mono = null;
 		let wan_now = null;
+		let wan_mono = null;
 		if (table_key != '' && wan != '') {
 			nft = read_nft();
+			nft_mono = mono_now();
 			if (!nft) {
 				table_key = '';
 				last_setup_try = -100;
 				last_poll_ok = false;
 			}
 			wan_now = read_wan(wan);
+			wan_mono = mono_now();
 		}
 
-		let loop_mono = mono_now();
-		if (nft && wan_now) {
-			let dt = (last_mono != null) ? (loop_mono - last_mono) : 0;
-			let can_rate = last_poll_ok && last_wan != null && dt > 0 && dt <= 10;
+		if (nft && wan_now && nft_mono != null && wan_mono != null) {
+			let min_dt = cfg.sample_ms / 2000;
+			if (min_dt < 0.1)
+				min_dt = 0.1;
+			let wdt = (last_wan_mono != null) ? (wan_mono - last_wan_mono) : 0;
+			let ndt = (last_nft_mono != null) ? (nft_mono - last_nft_mono) : 0;
+			let can_wan = last_poll_ok && last_wan != null && wdt >= min_dt && wdt <= 10;
+			let can_dev = last_poll_ok && ndt >= min_dt && ndt <= 10;
 			let at = time_of(lt);
 			let h = lt.hour;
 			let hour = (h >= 0 && h < 24) ? day.hourly[h] : null;
 
-			if (can_rate) {
+			if (can_wan) {
 				if (hour) {
 					if (wan_now.rx >= last_wan.rx) {
-						let dl = (wan_now.rx - last_wan.rx) / dt;
+						let dl = (wan_now.rx - last_wan.rx) / wdt;
 						if (int(dl) > hour.dl) {
 							hour.dl = int(dl);
 							hour.dl_at = at;
@@ -648,7 +870,7 @@ function main() {
 						}
 					}
 					if (wan_now.tx >= last_wan.tx) {
-						let ul = (wan_now.tx - last_wan.tx) / dt;
+						let ul = (wan_now.tx - last_wan.tx) / wdt;
 						if (int(ul) > hour.ul) {
 							hour.ul = int(ul);
 							hour.ul_at = at;
@@ -656,14 +878,17 @@ function main() {
 						}
 					}
 				}
-				update_devices(nft.down, prev_down, 'dl', dt, at);
-				update_devices(nft.up, prev_up, 'ul', dt, at);
+			}
+			if (can_dev) {
+				update_devices(nft.down, prev_down, 'dl', ndt, at);
+				update_devices(nft.up, prev_up, 'ul', ndt, at);
 			}
 
 			last_wan = wan_now;
+			last_wan_mono = wan_mono;
+			last_nft_mono = nft_mono;
 			prev_up = nft.up;
 			prev_down = nft.down;
-			last_mono = loop_mono;
 			last_poll_ok = true;
 
 			if ((!hosts_loaded || loop_wall - last_hosts >= HOST_REFRESH_SEC)) {
@@ -673,7 +898,8 @@ function main() {
 		} else {
 			last_poll_ok = false;
 			last_wan = null;
-			last_mono = null;
+			last_wan_mono = null;
+			last_nft_mono = null;
 			if (!hosts_loaded || loop_wall - last_hosts >= HOST_REFRESH_SEC) {
 				refresh_hosts();
 				last_hosts = loop_wall;
@@ -685,7 +911,7 @@ function main() {
 			last_hb = loop_wall;
 		}
 
-		if (dirty && loop_wall - last_flush >= cfg.flush_seconds)
+		if (dirty && loop_wall - last_flush >= storage.flush_sec)
 			flush_day(false);
 
 		// Background auto-update: once the WAN has been up for 90 seconds,

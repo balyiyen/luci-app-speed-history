@@ -11,7 +11,7 @@ local http       = require "luci.http"
 local dispatcher = require "luci.dispatcher"
 local uci        = require("luci.model.uci").cursor()
 
-local VERSION   = "1.0.1"
+local VERSION   = "1.0.2"
 local PKG       = "luci-app-speed-history"
 local CONFIG    = "speed_history"
 local STATE_DIR = "/etc/speed-history"
@@ -276,6 +276,24 @@ local function handle_post()
             detach, util.shellquote("sleep 3; " .. job)))
 
         http.write_json({ status = "ok", version = best })
+        return
+    end
+
+    -- The page has no language of its own: it follows the LuCI interface
+    -- language so the theme chrome (menu, logout, footer) and the page text
+    -- are always the same language. The TR/EN buttons switch this setting.
+    if op == "lang" then
+        local val = http.formvalue("value") or ""
+        if val ~= "tr" and val ~= "en" then
+            http.write_json({ status = "err", msg = "lang" })
+            return
+        end
+        uci:set("luci", "main", "lang", val)
+        if uci:commit("luci") == false then
+            http.write_json({ status = "err", msg = "commit" })
+            return
+        end
+        http.write_json({ status = "ok", lang = val })
         return
     end
 

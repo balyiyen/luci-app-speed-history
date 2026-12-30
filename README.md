@@ -35,8 +35,9 @@ every second and keeps a compact daily history on the router.
 - **Günlük özet:** Günün en yüksek indirme/yükleme hızı ve hat tavanı kullanımı.
 - **Hız testi yapmaz:** Ekstra internet tüketmez, hattı yormaz; yalnızca mevcut
   trafiği sayar.
-- **Sade arayüz:** Tek LuCI sayfası (**Services → Speed History**), TR/EN dil
-  seçici; seçim tarayıcıda saklanır.
+- **Sade arayüz:** Tek LuCI sayfası (**Services → Speed History**). Sayfa LuCI
+  arayüz diliyle aynı dilde açılır; üstteki 🇹🇷 TR / 🇬🇧 EN butonu hem sayfayı
+  hem LuCI menülerini o dile geçirir, böylece sayfada tek dil görünür.
 - **Hafif:** Bağımsız çalışır; collectd / `luci-app-statistics` gerektirmez.
   Günlük veriler `/etc/speed-history/days/YYYY-MM-DD.json` olarak tutulur
   (varsayılan 30 gün).
@@ -188,8 +189,10 @@ MIT — ayrıntılar [LICENSE](LICENSE).
 - **Daily summary:** The day's peak download/upload and line cap usage.
 - **No speed tests:** It never generates test traffic or uses extra data; it
   only counts traffic that is already flowing.
-- **Simple UI:** A single LuCI page (**Services → Speed History**) with a
-  TR/EN language selector; the choice is stored in the browser.
+- **Simple UI:** A single LuCI page (**Services → Speed History**). The page
+  opens in the LuCI interface language; the 🇹🇷 TR / 🇬🇧 EN buttons at the top
+  switch both the page and the LuCI menus to that language, so only one
+  language is shown at a time.
 - **Lightweight:** Standalone; does not need collectd / `luci-app-statistics`.
   Daily data lives in `/etc/speed-history/days/YYYY-MM-DD.json` (30 days by
   default).

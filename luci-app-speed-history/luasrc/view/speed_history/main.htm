@@ -2,6 +2,13 @@
  SPDX-License-Identifier: MIT
  Speed History - main view
 -%>
+<%-
+-- Single source of truth for the page language: the LuCI interface language
+-- (luci.main.lang, or the request language when it is "auto"). This page only
+-- supports Turkish and English, so anything else falls back to English.
+local sh_lang_code = tostring((luci.i18n.context or {}).lang or "en")
+local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
+-%>
 <%+header%>
 
 <style>
@@ -12,6 +19,7 @@
     background: transparent; border: 0; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; opacity: .6; color: inherit;
 }
 #sh_page .sh-lang button.on { background: rgba(52,152,219,.18); opacity: 1; font-weight: 700; }
+#sh_page .sh-lang button:disabled { opacity: .45; cursor: not-allowed; }
 #sh_page .sh-spacer { flex: 1; }
 #sh_page .sh-daynav { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 #sh_page .sh-daynav button {
@@ -103,14 +111,14 @@
     <div class="cbi-map-descr" id="sh_intro"></div>
 
     <div class="sh-bar">
-        <div class="sh-lang" role="group" aria-label="Language">
+        <div class="sh-lang" id="sh_lang" role="group">
             <button type="button" data-lang="tr">🇹🇷 TR</button>
             <button type="button" data-lang="en">🇬🇧 EN</button>
         </div>
         <div class="sh-spacer"></div>
         <div class="sh-daynav">
             <button type="button" id="sh_prev">‹</button>
-            <select id="sh_day" aria-label="Day"></select>
+            <select id="sh_day"></select>
             <button type="button" id="sh_next">›</button>
         </div>
     </div>
@@ -175,6 +183,7 @@
             loading: 'Yükleniyor…',
             error: 'Veri alınamadı. Sayfayı yenileyip tekrar deneyin.',
             prevDay: 'Önceki gün', nextDay: 'Sonraki gün', daySelect: 'Gün seç',
+            langLabel: 'Dil', langFailed: 'Dil değiştirilemedi.',
             tg: 'Telegram',
             footnote: '1 Mb = 1.000.000 bit · değerler 1 saniyelik örneklerin en yükseğidir.',
             updateCheck: 'Güncellemeyi denetle',
@@ -218,6 +227,7 @@
             loading: 'Loading…',
             error: 'Could not load data. Reload the page and try again.',
             prevDay: 'Previous day', nextDay: 'Next day', daySelect: 'Select day',
+            langLabel: 'Language', langFailed: 'Could not change the language.',
             tg: 'Telegram',
             footnote: '1 Mb = 1,000,000 bits · values are the highest 1-second samples.',
             updateCheck: 'Check for updates',
@@ -241,11 +251,8 @@
         }
     };
 
-    var lang = 'tr';
-    try {
-        var saved = localStorage.getItem('speed_history.lang');
-        if (saved === 'tr' || saved === 'en') lang = saved;
-    } catch (e) {}
+    // Server-resolved LuCI language (tr or en); see the template header.
+    var lang = '<%=sh_lang%>';
 
     var state = {
         date: null,
@@ -268,6 +275,7 @@
     var updMsg = '';
     var updMsgClass = '';
     var autoBusy = false;
+    var langBusy = false;
 
     function t(k, vars) {
         var s = (DICT[lang] && DICT[lang][k]) || DICT.tr[k] || k;
@@ -599,6 +607,8 @@
 
     function render() {
         document.documentElement.lang = lang;
+        var lg = el('sh_lang');
+        if (lg) lg.setAttribute('aria-label', t('langLabel'));
         var btns = document.querySelectorAll('#sh_page .sh-lang button');
         for (var i = 0; i < btns.length; i++) {
             btns[i].classList.toggle('on', btns[i].getAttribute('data-lang') === lang);
@@ -613,7 +623,7 @@
         var dn = el('sh_note_devices'); if (dn) dn.textContent = t('devicesNote');
         var tg = el('sh_tg'); if (tg) tg.textContent = t('tg');
         var fn = el('sh_footnote'); if (fn) fn.textContent = t('footnote');
-        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.0.1');
+        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.0.2');
         renderDaySelect();
         renderStatus();
         renderKpis();
@@ -727,11 +737,21 @@
         });
     }
 
+    // Changing the language also changes the LuCI interface language and
+    // reloads the page, so the theme chrome and page content always match.
     function setLang(next) {
-        lang = next;
-        try { localStorage.setItem('speed_history.lang', lang); } catch (e) {}
-        daySelKey = '';
-        render();
+        if (langBusy || (next !== 'tr' && next !== 'en') || next === lang) return;
+        langBusy = true;
+        var btns = document.querySelectorAll('#sh_page .sh-lang button');
+        for (var i = 0; i < btns.length; i++) btns[i].disabled = true;
+        api({ op: 'lang', value: next }).then(function (d) {
+            if (!d || d.status !== 'ok') throw new Error('bad payload');
+            window.location.reload();
+        }).catch(function () {
+            langBusy = false;
+            for (var j = 0; j < btns.length; j++) btns[j].disabled = false;
+            window.alert(t('langFailed'));
+        });
     }
 
     var langBtns = document.querySelectorAll('#sh_page .sh-lang button');

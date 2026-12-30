@@ -7,22 +7,45 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     steps:
-      - name: Full GET diagnostics
-        timeout-minutes: 4
+      - name: Mimic download step
+        timeout-minutes: 6
+        env:
+          OPENWRT_VERSION: "24.10.7"
         run: |
-          set +e
-          f="releases/24.10.7/targets/x86/64/openwrt-sdk-24.10.7-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst"
-          url="https://downloads.openwrt.org/$f"
-          fmt='%{http_code} bytes=%{size_download} time=%{time_total}s speed=%{speed_download} B/s\n'
-          echo "== HEAD"
-          curl -4 -fsSIL --connect-timeout 10 --max-time 30 "$url" | tr -d '\r' | grep -i -E 'HTTP/|content-length|accept-ranges|location'
-          echo "head_rc=$?"
-          echo "== full GET 60s limit"
-          curl -4 -sS --connect-timeout 10 --max-time 60 -o /tmp/sdk.bin -w "$fmt" "$url"
-          echo "get_rc=$? size=$(stat -c %s /tmp/sdk.bin 2>/dev/null)"
-          rm -f /tmp/sdk.bin
-          echo "== full GET with -C - (no file)"
-          curl -4 -fL -sS --connect-timeout 10 --max-time 60 -C - -o /tmp/sdk2.bin -w "$fmt" "$url"
-          echo "resume_rc=$? size=$(stat -c %s /tmp/sdk2.bin 2>/dev/null)"
-          rm -f /tmp/sdk2.bin
-          echo "== done"
+          set -euxo pipefail
+          base="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/x86/64"
+          work="/tmp/sdk"
+          mkdir -p "$work"
+          cd "$work"
+
+          curl -fsSL --connect-timeout 15 --max-time 60 --retry 4 --retry-delay 3 "$base/sha256sums" -o sha256sums
+          file=$(grep -oE 'openwrt-sdk-[^ *]*x86-64[^ *]*Linux-x86_64\.tar\.(zst|xz)' sha256sums | head -n1)
+          test -n "$file"
+          echo "SDK file: $file"
+          url="$base/$file"
+          expected=$(curl -fsSIL --connect-timeout 15 --max-time 60 "$url" | tr -d '\r' | awk 'tolower($1) == "content-length:" { print $2 }' | tail -n1)
+          echo "expected size: ${expected:-unknown} bytes, current: $(stat -c %s "$file" 2>/dev/null || echo 0)"
+
+          for attempt in 1 2 3 4 5 6 7 8; do
+            got=$(stat -c %s "$file" 2>/dev/null || echo 0)
+            if [ -n "${expected:-}" ] && [ "$got" = "$expected" ]; then
+              break
+            fi
+            echo "download attempt $attempt (have $got bytes)"
+            rc=0
+            curl -fL --connect-timeout 15 --max-time 300 --speed-limit 20000 --speed-time 30 \
+              -C - -o "$file" "$url" \
+              -w 'curl: http=%{http_code} got=%{size_download} bytes in %{time_total}s at %{speed_download} B/s\n' || rc=$?
+            echo "curl exit: $rc, file size now: $(stat -c %s "$file" 2>/dev/null || echo 0)"
+            if [ "$rc" = 0 ]; then
+              break
+            fi
+            if [ "$rc" = 33 ]; then
+              rm -f "$file"
+            fi
+            sleep 3
+          done
+
+          grep -F " *$file" sha256sums > sums
+          sha256sum -c sums
+          echo "DONE size=$(stat -c %s "$file")"

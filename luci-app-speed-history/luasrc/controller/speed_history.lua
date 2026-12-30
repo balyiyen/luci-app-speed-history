@@ -11,7 +11,7 @@ local http       = require "luci.http"
 local dispatcher = require "luci.dispatcher"
 local uci        = require("luci.model.uci").cursor()
 
-local VERSION   = "1.0.2"
+local VERSION   = "1.1.0"
 local PKG       = "luci-app-speed-history"
 local CONFIG    = "speed_history"
 local STATE_DIR = "/etc/speed-history"
@@ -39,6 +39,13 @@ end
 local function cfg_num(key, default)
     local v = tonumber(uci:get(CONFIG, "main", key))
     if not v then return default end
+    return v
+end
+
+-- Line cap in Mbps; 0 means automatic (highest download seen so far).
+local function line_speed_cfg()
+    local v = cfg_num("line_speed", 0)
+    if v < 0 then v = 0 end
     return v
 end
 
@@ -76,6 +83,30 @@ local function read_day(date)
     if type(obj.hourly) ~= "table" then obj.hourly = {} end
     if type(obj.devices) ~= "table" then obj.devices = {} end
     return obj
+end
+
+-- Highest download throughput (bytes/s) recorded in the stored history so far.
+-- Used as the automatic line cap when speed_history.main.line_speed is empty.
+local function max_seen_dl()
+    local best = 0
+    local today = os.date("%Y-%m-%d")
+    local out = sys.exec("ls -1 " .. DAYS_DIR .. " 2>/dev/null") or ""
+    for name in out:gmatch("[^\r\n]+") do
+        local d = name:match("^(%d%d%d%d%-%d%d%-%d%d)%.json$")
+        if d and d <= today then
+            local day = read_day(d)
+            if day and type(day.hourly) == "table" then
+                for i = 1, 24 do
+                    local e = day.hourly[i]
+                    if type(e) == "table" then
+                        local v = tonumber(e.dl) or 0
+                        if v > best then best = v end
+                    end
+                end
+            end
+        end
+    end
+    return best
 end
 
 local function empty_day(date, iface)
@@ -297,6 +328,27 @@ local function handle_post()
         return
     end
 
+    -- Line cap (Mbps): empty/0 = automatic (highest download seen so far).
+    if op == "linespeed" then
+        local raw = util.trim(http.formvalue("value") or "")
+        local num = 0
+        if raw ~= "" and raw ~= "auto" and raw ~= "0" then
+            num = tonumber(raw)
+            if not num or num ~= num or num < 1 or num > 100000 then
+                http.write_json({ status = "err", msg = "range" })
+                return
+            end
+            num = math.floor(num * 1000 + 0.5) / 1000
+        end
+        uci:set(CONFIG, "main", "line_speed", (num == 0) and "" or tostring(num))
+        if uci:commit(CONFIG) == false then
+            http.write_json({ status = "err", msg = "commit" })
+            return
+        end
+        http.write_json({ status = "ok", line_mbps = num })
+        return
+    end
+
     if op == "autoupdate" then
         local val = (http.formvalue("value") == "1") and "1" or "0"
         uci:set(CONFIG, "main", "auto_update", val)
@@ -353,7 +405,8 @@ function action_api()
         days = days,
         config = {
             interface = iface or "",
-            line_mbps = cfg_num("line_speed", 1000),
+            line_mbps = line_speed_cfg(),
+            max_seen_bps = max_seen_dl(),
             sample_ms = cfg_num("sample_ms", 1000),
             retention_days = cfg_num("retention_days", 30),
             auto_update = (uci:get(CONFIG, "main", "auto_update") ~= "0")

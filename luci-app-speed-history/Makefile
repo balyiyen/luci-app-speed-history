@@ -2,7 +2,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-speed-history
-PKG_VERSION:=1.0.2
+PKG_VERSION:=1.1.0
 PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 
@@ -35,6 +35,7 @@ rm -rf /etc/speed-history /tmp/speed-history
 rm -f /tmp/speed-history-update.ipk /tmp/speed-history-update.apk
 rm -f /tmp/speed-history-auto-update.ipk /tmp/speed-history-auto-update.apk
 rm -f /etc/config/speed_history /etc/config/speed_history-opkg
+rm -f /etc/uci-defaults/99_speed_history_line_speed
 rm -rf /usr/share/speed-history
 rm -rf /usr/lib/lua/luci/view/speed_history
 rm -f /usr/lib/lua/luci/controller/speed_history.lua

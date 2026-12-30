@@ -33,6 +33,9 @@ every second and keeps a compact daily history on the router.
 - **Cihazlar:** Hangi LAN cihazının o gün hangi en yüksek indirme/yükleme hızına
   ulaştığını; cihaz adı, IP ve MAC ile listeler.
 - **Günlük özet:** Günün en yüksek indirme/yükleme hızı ve hat tavanı kullanımı.
+- **Hat hızı ayarı:** VDSL/fiber hattınızın üst hızını sayfadaki **Hat hızı
+  (Mbps)** alanından girebilirsiniz. Boş bırakılırsa (varsayılan) o ana kadar
+  görülen en yüksek indirme hızı esas alınır.
 - **Hız testi yapmaz:** Ekstra internet tüketmez, hattı yormaz; yalnızca mevcut
   trafiği sayar.
 - **Sade arayüz:** Tek LuCI sayfası (**Services → Speed History**). Sayfa LuCI
@@ -87,20 +90,26 @@ görünür.
 | `enabled` | `1` | Toplayıcı servisini açar/kapatır |
 | `interface` | *(boş)* | İzlenecek WAN arayüzü; boş = otomatik (varsayılan rota aygıtı, ör. `pppoe-wan`) |
 | `lan_interface` | `br-lan` | Cihazların arkasındaki LAN köprüsü |
-| `line_speed` | `1000` | Hat hızı (Mbps); yalnızca yüzde göstergesi için |
+| `line_speed` | *(boş)* | Hat hızı üst sınırı (Mbps); boş = otomatik, o ana kadar görülen en yüksek indirme hızı |
 | `sample_ms` | `1000` | Örnekleme aralığı (ms, 250–10000) |
 | `flush_seconds` | `30` | Yeni tepe değerlerin flaşa yazılma sıklığı (sn, 5–3600) |
 | `retention_days` | `30` | Saklanan gün sayısı (1–3650) |
 | `auto_update` | `1` | GitHub Releases günlük denetlenip yeni sürüm otomatik kurulsun mu (`0` = kapalı) |
 
 ```sh
-uci set speed_history.main.line_speed='1000'
+# örnek: 100 Mbps VDSL hat
+uci set speed_history.main.line_speed='100'
 uci commit speed_history
-/etc/init.d/speed_history restart
+# otomatiğe (görülen en yüksek hız) dönmek için:
+uci set speed_history.main.line_speed=''
+uci commit speed_history
 ```
 
-`line_speed` yalnızca "hat tavanı" yüzdesini hesaplar; gerçek tepe hız SQM,
-operatör profili gibi etkenlerle daha düşük kalabilir.
+`line_speed` yalnızca "hat tavanı" yüzdesini ve çubukları hesaplar; gerçek tepe
+hız SQM, operatör profili gibi etkenlerle daha düşük kalabilir. Boş
+bırakılırsa payda olarak kayıtlı geçmişte o ana kadar görülen en yüksek indirme
+hızı kullanılır. Aynı ayar sayfadaki **Hat hızı (Mbps)** alanından da
+yapılabilir.
 
 ### Güncelleme
 
@@ -187,6 +196,9 @@ MIT — ayrıntılar [LICENSE](LICENSE).
 - **Devices:** Lists which LAN device reached which peak download/upload speed
   that day, with its name, IP and MAC.
 - **Daily summary:** The day's peak download/upload and line cap usage.
+- **Line speed setting:** Enter your line's cap (e.g. VDSL) in the **Line speed
+  (Mbps)** field on the page. If left empty (default), the highest download
+  speed seen so far is used.
 - **No speed tests:** It never generates test traffic or uses extra data; it
   only counts traffic that is already flowing.
 - **Simple UI:** A single LuCI page (**Services → Speed History**). The page
@@ -241,20 +253,26 @@ After installation it appears under **Services → Speed History**.
 | `enabled` | `1` | Enable/disable the collector service |
 | `interface` | *(empty)* | WAN interface to watch; empty = auto (default route device, e.g. `pppoe-wan`) |
 | `lan_interface` | `br-lan` | LAN bridge that devices sit behind |
-| `line_speed` | `1000` | Line speed in Mbps; used only for the percentage display |
+| `line_speed` | *(empty)* | Line cap in Mbps; empty = auto, highest download seen so far |
 | `sample_ms` | `1000` | Sampling interval in ms (250–10000) |
 | `flush_seconds` | `30` | How often new peaks are written to flash, in seconds (5–3600) |
 | `retention_days` | `30` | Days of history kept (1–3650) |
 | `auto_update` | `1` | Check GitHub Releases daily and install new versions automatically (`0` = off) |
 
 ```sh
-uci set speed_history.main.line_speed='1000'
+# example: 100 Mbps VDSL line
+uci set speed_history.main.line_speed='100'
 uci commit speed_history
-/etc/init.d/speed_history restart
+# back to automatic (highest speed seen so far):
+uci set speed_history.main.line_speed=''
+uci commit speed_history
 ```
 
-`line_speed` only drives the "line cap" percentage; the real peak may stay
-lower because of SQM, ISP profiles, etc.
+`line_speed` only drives the "line cap" percentages and bars; the real peak
+may stay lower because of SQM, ISP profiles, etc. When it is empty, the
+highest download speed seen so far in the stored history is used as the line
+cap. The same setting can be changed from the **Line speed (Mbps)** field on
+the page.
 
 ### Updates
 

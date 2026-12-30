@@ -67,7 +67,7 @@ def collect_data() -> list[tuple[str, bytes | None, int]]:
         arc = arc.lstrip("/")
         rel = "./" + arc
         data = src.read_bytes()
-        mode = 0o755 if arc.startswith(("etc/init.d/", "usr/bin/")) else 0o644
+        mode = 0o755 if arc.startswith(("etc/init.d/", "etc/uci-defaults/", "usr/bin/")) else 0o644
         files[rel] = (data, mode)
         parts = arc.split("/")
         for i in range(1, len(parts)):

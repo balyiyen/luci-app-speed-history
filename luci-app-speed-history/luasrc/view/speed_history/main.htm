@@ -43,6 +43,21 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
 #sh_page .sh-kpi .v { font-size: 27px; font-weight: 700; line-height: 1.15; margin: 5px 0 2px; font-variant-numeric: tabular-nums; }
 #sh_page .sh-kpi .v small { font-size: 12px; font-weight: 600; opacity: .6; margin-left: 3px; }
 #sh_page .sh-kpi .s { font-size: 11px; opacity: .68; line-height: 1.35; }
+#sh_page .sh-lineset { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: -4px 0 14px; font-size: 11px; }
+#sh_page .sh-lineset label { opacity: .72; font-weight: 600; }
+#sh_page .sh-lineset input {
+    width: 150px; max-width: 100%; box-sizing: border-box; border: 1px solid rgba(127,127,127,.4); border-radius: 7px;
+    padding: 4px 7px; background: transparent; color: inherit; font: inherit; font-size: 11px;
+}
+#sh_page .sh-lineset input::placeholder { opacity: .55; }
+#sh_page .sh-lineset input:disabled { opacity: .55; }
+#sh_page .sh-lineset button {
+    cursor: pointer; background: transparent; border: 1px solid rgba(127,127,127,.4); border-radius: 7px;
+    padding: 4px 9px; font: inherit; font-size: 11px; color: inherit;
+}
+#sh_page .sh-lineset button:hover:not(:disabled) { background: rgba(127,127,127,.1); }
+#sh_page .sh-lineset button:disabled { opacity: .45; cursor: not-allowed; }
+#sh_page .sh-lineset .sh-linehint { opacity: .62; flex: 1 1 180px; min-width: 0; }
 #sh_page .sh-track { height: 7px; border-radius: 99px; background: rgba(127,127,127,.18); overflow: hidden; margin: 8px 0 5px; }
 #sh_page .sh-fill { height: 100%; border-radius: 99px; background: #3498db; }
 #sh_page .sh-fill.up { background: #27ae60; }
@@ -126,6 +141,15 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
     <div class="sh-status" id="sh_status"></div>
     <div class="sh-kpis" id="sh_kpis"></div>
 
+    <div class="sh-lineset" id="sh_lineset">
+        <label for="sh_line" id="sh_line_lbl"></label>
+        <input type="number" id="sh_line" min="1" max="100000" step="any" inputmode="decimal" autocomplete="off">
+        <button type="button" id="sh_line_save"></button>
+        <button type="button" id="sh_line_auto"></button>
+        <span class="sh-linehint" id="sh_line_hint"></span>
+        <span class="sh-updmsg" id="sh_line_msg"></span>
+    </div>
+
     <fieldset class="cbi-section">
         <h3 id="sh_h_hourly"></h3>
         <div class="sh-note" id="sh_note_hourly"></div>
@@ -173,6 +197,13 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
             ofLine: 'hat hızına göre %{p}',
             lineUseSub: '{peak} / {line} Mbps',
             capNote: 'Günün en yüksek indirmesi hat hızına göre',
+            lineSpeedLabel: 'Hat hızı (Mbps)',
+            lineSpeedSave: 'Kaydet', lineSpeedAuto: 'Otomatik',
+            lineSpeedAutoPh: 'Otomatik ({v} Mbps)',
+            lineSpeedHint: 'Boş = otomatik: o ana kadar görülen en yüksek indirme ({v} Mbps).',
+            lineSpeedHintAuto: 'Boş = otomatik: o ana kadar görülen en yüksek indirme hızı.',
+            lineSpeedSaved: 'Kaydedildi.', lineSpeedFailed: 'Kaydedilemedi.',
+            lineSpeedInvalid: '1 ile 100000 Mbps arasında bir değer girin.',
             today: 'Bugün', yesterday: 'Dün',
             running: 'Toplayıcı çalışıyor', stopped: 'Toplayıcı çalışmıyor',
             stoppedHint: 'Başlatmak için: /etc/init.d/speed_history start',
@@ -217,6 +248,13 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
             ofLine: '{p}% of line speed',
             lineUseSub: '{peak} / {line} Mbps',
             capNote: 'Day’s peak download relative to line speed',
+            lineSpeedLabel: 'Line speed (Mbps)',
+            lineSpeedSave: 'Save', lineSpeedAuto: 'Auto',
+            lineSpeedAutoPh: 'Auto ({v} Mbps)',
+            lineSpeedHint: 'Empty = auto: highest download seen so far ({v} Mbps).',
+            lineSpeedHintAuto: 'Empty = auto: highest download seen so far.',
+            lineSpeedSaved: 'Saved.', lineSpeedFailed: 'Could not save.',
+            lineSpeedInvalid: 'Enter a value between 1 and 100000 Mbps.',
             today: 'Today', yesterday: 'Yesterday',
             running: 'Collector is running', stopped: 'Collector is not running',
             stoppedHint: 'To start it: /etc/init.d/speed_history start',
@@ -259,7 +297,7 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         today: null,
         days: [],
         data: null,
-        config: { line_mbps: 1000, sample_ms: 1000, interface: '', retention_days: 30, auto_update: true },
+        config: { line_mbps: 0, max_seen_bps: 0, sample_ms: 1000, interface: '', retention_days: 30, auto_update: true },
         status: {},
         version: '',
         loading: false,
@@ -276,6 +314,11 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
     var updMsgClass = '';
     var autoBusy = false;
     var langBusy = false;
+    var lineBusy = false;
+    var lineDirty = false;
+    var lineMsg = '';
+    var lineMsgClass = '';
+    var lineMsgTimer = null;
 
     function t(k, vars) {
         var s = (DICT[lang] && DICT[lang][k]) || DICT.tr[k] || k;
@@ -316,9 +359,29 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         var dec = m >= 10 ? 1 : 2;
         return fmtNum(m, dec) + ' Mbps';
     }
+    // Line cap: an explicit speed set by the user, or - when empty - the
+    // highest download seen so far in the stored history (auto).
+    function lineExplicit() {
+        var l = num(state.config.line_mbps);
+        return (l && l > 0) ? l : 0;
+    }
+    function autoLineMbps() {
+        var a = toMbps(state.config.max_seen_bps);
+        return (a && a > 0) ? a : 0;
+    }
+    function lineMbps() {
+        var l = lineExplicit();
+        return l > 0 ? l : autoLineMbps();
+    }
+    function lineIsAuto() { return !(lineExplicit() > 0); }
+    function lineDec(l) {
+        if (Math.round(l) === l) return 0;
+        if (l >= 10) return 1;
+        return Math.abs(l * 10 - Math.round(l * 10)) < 1e-9 ? 1 : 2;
+    }
     function pctOf(bps) {
         var m = toMbps(bps);
-        var line = num(state.config.line_mbps);
+        var line = lineMbps();
         if (!line || line <= 0 || m === null) return 0;
         return m / line * 100;
     }
@@ -349,8 +412,9 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         } catch (e) { return ds; }
     }
     function lineLabel() {
-        var line = num(state.config.line_mbps) || 1000;
-        return fmtNum(line, (Math.round(line) === line) ? 0 : 1);
+        var line = lineMbps();
+        if (!(line > 0)) return '—';
+        return fmtNum(line, lineDec(line));
     }
     function ifaceLabel() { return state.config.interface || '—'; }
 
@@ -468,7 +532,6 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         var ulPct = pctOf(maxUl);
         var dlSub = maxDl > 0 ? (t('ofLine', { p: fmtNum(dlPct, 1) }) + (maxDlAt ? ' · ' + maxDlAt : '')) : t('zero');
         var ulSub = maxUl > 0 ? (t('ofLine', { p: fmtNum(ulPct, 1) }) + (maxUlAt ? ' · ' + maxUlAt : '')) : t('zero');
-        var line = num(state.config.line_mbps) || 1000;
         var lineSub = maxDl > 0 ? t('lineUseSub', { peak: fmtNum(toMbps(maxDl), 1), line: lineLabel() }) : t('capNote');
         var html = '';
         html += '<div class="sh-kpi">' +
@@ -623,10 +686,11 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         var dn = el('sh_note_devices'); if (dn) dn.textContent = t('devicesNote');
         var tg = el('sh_tg'); if (tg) tg.textContent = t('tg');
         var fn = el('sh_footnote'); if (fn) fn.textContent = t('footnote');
-        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.0.2');
+        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.1.0');
         renderDaySelect();
         renderStatus();
         renderKpis();
+        paintLine();
         renderHourly();
         renderDevices();
         paintUpdate();
@@ -644,6 +708,75 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         }).then(function (r) {
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return r.json();
+        });
+    }
+
+    function syncLineInput(force) {
+        var inp = el('sh_line');
+        if (!inp) return;
+        if (force !== true && (lineDirty || document.activeElement === inp)) return;
+        inp.value = lineExplicit() > 0 ? String(lineExplicit()) : '';
+        lineDirty = false;
+    }
+
+    function paintLine() {
+        var lbl = el('sh_line_lbl'), inp = el('sh_line'), save = el('sh_line_save'), auto = el('sh_line_auto');
+        var hint = el('sh_line_hint'), msg = el('sh_line_msg');
+        if (!lbl || !inp || !save || !auto || !hint || !msg) return;
+        lbl.textContent = t('lineSpeedLabel');
+        var av = autoLineMbps();
+        var avTxt = av > 0 ? fmtNum(av, lineDec(av)) : '';
+        inp.placeholder = av > 0 ? t('lineSpeedAutoPh', { v: avTxt }) : t('lineSpeedAuto');
+        inp.disabled = lineBusy;
+        save.textContent = t('lineSpeedSave');
+        auto.textContent = t('lineSpeedAuto');
+        save.disabled = lineBusy;
+        auto.disabled = lineBusy || lineIsAuto();
+        hint.textContent = av > 0 ? t('lineSpeedHint', { v: avTxt }) : t('lineSpeedHintAuto');
+        msg.className = 'sh-updmsg' + (lineMsgClass ? ' ' + lineMsgClass : '');
+        msg.textContent = lineMsg;
+        syncLineInput();
+    }
+
+    function saveLine(raw) {
+        if (lineBusy) return;
+        var inp = el('sh_line');
+        var v = (raw === undefined || raw === null) ? (inp ? inp.value : '') : raw;
+        v = String(v === null || v === undefined ? '' : v).trim().replace(',', '.');
+        if (v !== '') {
+            var n = Number(v);
+            if (!isFinite(n) || n < 1 || n > 100000) {
+                lineMsg = t('lineSpeedInvalid');
+                lineMsgClass = 'err';
+                paintLine();
+                return;
+            }
+        }
+        if (lineMsgTimer) { clearTimeout(lineMsgTimer); lineMsgTimer = null; }
+        lineBusy = true;
+        lineMsg = '';
+        lineMsgClass = '';
+        paintLine();
+        api({ op: 'linespeed', value: v }).then(function (d) {
+            if (!d || d.status !== 'ok') throw new Error((d && d.msg) || 'failed');
+            lineBusy = false;
+            lineDirty = false;
+            state.config.line_mbps = num(d.line_mbps) || 0;
+            lineMsg = t('lineSpeedSaved');
+            lineMsgClass = 'ok';
+            load(state.date);
+            paintLine();
+            lineMsgTimer = setTimeout(function () {
+                lineMsgTimer = null;
+                lineMsg = '';
+                lineMsgClass = '';
+                paintLine();
+            }, 4000);
+        }).catch(function (e) {
+            lineBusy = false;
+            lineMsg = (e && e.message === 'range') ? t('lineSpeedInvalid') : t('lineSpeedFailed');
+            lineMsgClass = 'err';
+            paintLine();
         });
     }
 
@@ -779,6 +912,29 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         if (UPDATE && UPDATE.has_update) installUpdate();
         else checkUpdate(true);
     });
+
+    var lineInput = el('sh_line');
+    if (lineInput) {
+        lineInput.addEventListener('input', function () {
+            lineDirty = true;
+            lineMsg = '';
+            lineMsgClass = '';
+            if (lineMsgTimer) { clearTimeout(lineMsgTimer); lineMsgTimer = null; }
+            paintLine();
+        });
+        lineInput.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' || ev.keyCode === 13) {
+                ev.preventDefault();
+                saveLine();
+            }
+        });
+    }
+    if (el('sh_line_save')) {
+        el('sh_line_save').addEventListener('click', function () { saveLine(); });
+    }
+    if (el('sh_line_auto')) {
+        el('sh_line_auto').addEventListener('click', function () { saveLine(''); });
+    }
 
     el('sh_auto').addEventListener('change', function () {
         if (autoBusy) return;

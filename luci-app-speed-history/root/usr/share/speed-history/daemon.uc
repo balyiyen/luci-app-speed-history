@@ -31,7 +31,7 @@ let AUTO_UPDATE_RETRY = 21600;
 let cfg = {
 	interface: '',
 	lan_interface: 'br-lan',
-	line_speed: 1000,
+	line_speed: 0,
 	sample_ms: 1000,
 	flush_seconds: 30,
 	retention_days: 30,
@@ -127,7 +127,7 @@ function load_cfg() {
 	c.lan_interface = uci_str(u, 'lan_interface', 'br-lan');
 	if (!valid_ifname(c.lan_interface))
 		c.lan_interface = 'br-lan';
-	c.line_speed = uci_num(u, 'line_speed', 1000, 1, 100000);
+	c.line_speed = uci_num(u, 'line_speed', 0, 0, 100000);
 	c.sample_ms = uci_num(u, 'sample_ms', 1000, 250, 10000);
 	c.flush_seconds = uci_num(u, 'flush_seconds', 30, 5, 3600);
 	c.retention_days = uci_num(u, 'retention_days', 30, 1, 3650);

@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Speed History 1.1.0: the line cap default changed from a fixed 1000 Mbps to
+# automatic (empty = highest download seen so far). Migrate configs that still
+# carry the old default; custom line speeds are left untouched.
+CFG="${IPKG_INSTROOT}/etc/config/speed_history"
+if [ -n "$IPKG_INSTROOT" ]; then
+	[ -f "$CFG" ] || exit 0
+	if grep -q "^[[:space:]]*option line_speed '1000'[[:space:]]*$" "$CFG"; then
+		sed -i "s/^\([[:space:]]*option line_speed\) '1000'/\1 ''/" "$CFG"
+	fi
+	exit 0
+fi
+[ "$(uci -q get speed_history.main.line_speed)" = "1000" ] || exit 0
+uci set speed_history.main.line_speed=''
+uci commit speed_history
+exit 0

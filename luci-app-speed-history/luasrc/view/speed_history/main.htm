@@ -751,7 +751,7 @@ local sh_lang = (sh_lang_code:sub(1, 2) == "tr") and "tr" or "en"
         var dn = el('sh_note_devices'); if (dn) dn.textContent = t('devicesNote');
         var tg = el('sh_tg'); if (tg) tg.textContent = t('tg');
         var fn = el('sh_footnote'); if (fn) fn.textContent = t('footnote');
-        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.2.0');
+        var ver = el('sh_ver'); if (ver) ver.textContent = 'v' + (state.version || '1.2.1');
         renderDaySelect();
         renderStatus();
         renderKpis();

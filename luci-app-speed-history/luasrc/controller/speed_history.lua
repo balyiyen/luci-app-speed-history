@@ -11,7 +11,7 @@ local http       = require "luci.http"
 local dispatcher = require "luci.dispatcher"
 local uci        = require("luci.model.uci").cursor()
 
-local VERSION   = "1.2.0"
+local VERSION   = "1.2.1"
 local PKG       = "luci-app-speed-history"
 local CONFIG    = "speed_history"
 local STATE_DIR = "/etc/speed-history"

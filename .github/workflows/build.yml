@@ -26,13 +26,14 @@ jobs:
 
       - name: Download SDK (${{ matrix.name }})
         id: sdk
-        timeout-minutes: 20
+        timeout-minutes: 10
         env:
           OPENWRT_VERSION: ${{ matrix.version }}
         run: |
           set -euo pipefail
           base="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/x86/64"
           work="${RUNNER_TEMP}/sdk"
+          rm -rf "$work"
           mkdir -p "$work"
           cd "$work"
 
@@ -42,27 +43,34 @@ jobs:
           echo "SDK file: $file"
           url="$base/$file"
           expected=$(curl -fsSIL --connect-timeout 15 --max-time 60 "$url" | tr -d '\r' | awk 'tolower($1) == "content-length:" { print $2 }' | tail -n1)
-          echo "expected size: ${expected:-unknown} bytes, current: $(stat -c %s "$file" 2>/dev/null || echo 0)"
+          test -n "$expected"
+          echo "expected size: $expected bytes"
 
-          for attempt in 1 2 3 4 5 6 7 8; do
-            got=$(stat -c %s "$file" 2>/dev/null || echo 0)
-            if [ -n "${expected:-}" ] && [ "$got" = "$expected" ]; then
-              break
+          # Full downloads from downloads.openwrt.org are throttled (and can
+          # stall near the end), while range requests are served quickly.
+          chunk=16777216
+          parts="$work/parts"
+          mkdir -p "$parts"
+          off=0
+          idx=0
+          while [ "$off" -lt "$expected" ]; do
+            end=$((off + chunk - 1))
+            if [ "$end" -ge "$expected" ]; then
+              end=$((expected - 1))
             fi
-            echo "download attempt $attempt (have $got bytes)"
-            rc=0
-            curl -fL --connect-timeout 15 --max-time 300 --speed-limit 20000 --speed-time 30 \
-              -C - -o "$file" "$url" \
-              -w 'curl: http=%{http_code} got=%{size_download} bytes in %{time_total}s at %{speed_download} B/s\n' || rc=$?
-            echo "curl exit: $rc, file size now: $(stat -c %s "$file" 2>/dev/null || echo 0)"
-            if [ "$rc" = 0 ]; then
-              break
-            fi
-            if [ "$rc" = 33 ]; then
-              rm -f "$file"
-            fi
-            sleep 3
+            part=$(printf '%s/part_%03d' "$parts" "$idx")
+            curl -fsS --connect-timeout 15 --max-time 120 --retry 4 --retry-delay 2 \
+              -r "$off-$end" -o "$part" \
+              -w "chunk $idx: http=%{http_code} bytes=%{size_download} time=%{time_total}s speed=%{speed_download} B/s\n" "$url"
+            size=$(stat -c %s "$part")
+            want=$((end - off + 1))
+            test "$size" = "$want"
+            idx=$((idx + 1))
+            off=$((end + 1))
           done
+          cat "$parts"/part_* > "$file"
+          rm -rf "$parts"
+          test "$(stat -c %s "$file")" = "$expected"
 
           grep -F " *$file" sha256sums > sums
           sha256sum -c sums

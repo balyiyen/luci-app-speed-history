@@ -4,28 +4,27 @@
 
 [![build](https://github.com/balyiyen/luci-app-speed-history/actions/workflows/build.yml/badge.svg)](https://github.com/balyiyen/luci-app-speed-history/actions/workflows/build.yml)
 
-**Speed History** is a small LuCI app for OpenWrt that shows, without running a
-speed test, **which hour of the day reached how many Mbps** on the WAN line and
-**how fast each LAN device got**. It samples WAN and per-IPv4 nftables counters
-every second and keeps a compact daily history on the router.
-
-### ⬇️ Download
-
-[![.ipk](https://img.shields.io/badge/Download-.ipk-f0a020?style=for-the-badge)](https://github.com/balyiyen/luci-app-speed-history/releases/latest/download/luci-app-speed-history.ipk)
-[![.apk](https://img.shields.io/badge/Download-.apk-27ae60?style=for-the-badge)](https://github.com/balyiyen/luci-app-speed-history/releases/latest/download/luci-app-speed-history.apk)
-
-- **.ipk** — OpenWrt 24.10 and older (`opkg`)
-- **.apk** — OpenWrt 25.12 and newer (`apk`)
-
-![Speed History](docs/speed-history.jpg)
-
-<img src="docs/speed-history-mobile.jpg" width="260" alt="Speed History on mobile">
-
 ---
 
 <a id="turkce" name="turkce"></a>
 
 **🇹🇷 Türkçe**
+
+**Speed History**, hız testi yapmadan WAN hattının **günün hangi saatinde kaç
+Mbps** hıza ulaştığını ve **her LAN cihazının ne kadar hızlı olduğunu** gösteren
+küçük bir OpenWrt LuCI uygulamasıdır. WAN ve cihaz başına IPv4 nftables
+sayaçlarını saniyede bir örnekler ve router üzerinde sıkıştırılmış bir günlük
+geçmiş tutar.
+
+- **.ipk** — OpenWrt 24.10 ve öncesi (`opkg`)
+- **.apk** — OpenWrt 25.12 ve sonrası (`apk`)
+
+[![İNDİR .ipk](https://img.shields.io/badge/%C4%B0ND%C4%B0R-.ipk-f0a020?style=for-the-badge)](https://github.com/balyiyen/luci-app-speed-history/releases/latest/download/luci-app-speed-history.ipk)
+[![İNDİR .apk](https://img.shields.io/badge/%C4%B0ND%C4%B0R-.apk-27ae60?style=for-the-badge)](https://github.com/balyiyen/luci-app-speed-history/releases/latest/download/luci-app-speed-history.apk)
+
+![Speed History arayüzü](docs/speed-history.jpg)
+
+<img src="docs/speed-history-mobile.jpg" width="260" alt="Mobilde Speed History">
 
 ### Ne yapar?
 
@@ -44,7 +43,7 @@ every second and keeps a compact daily history on the router.
   hesaplanır.
 - **Hız testi yapmaz:** Ekstra internet tüketmez, hattı yormaz; yalnızca mevcut
   trafiği sayar.
-- **Sade arayüz:** Tek LuCI sayfası (**Services → Speed History**). Sayfa LuCI
+- **Sade arayüz:** Tek LuCI sayfası (**Hizmetler → Speed History**). Sayfa LuCI
   arayüz diliyle aynı dilde açılır; üstteki 🇹🇷 TR / 🇬🇧 EN butonu hem sayfayı
   hem LuCI menülerini o dile geçirir, böylece sayfada tek dil görünür.
 - **Depolama seçimi:** Günlük veriler varsayılan olarak **RAM**'de tutulur
@@ -60,7 +59,7 @@ every second and keeps a compact daily history on the router.
   açmadan geliştiriciye mesaj gönderilir. Sayfanın ekran görüntüsü otomatik
   hazırlanır (önizlemeli, kaldırılabilir); istenirse cihazdan ayrı bir görsel
   eklenir. Tanılama bilgileri (sürüm, router modeli, OpenWrt sürümü, ayarlar,
-  son loglar) varsayılan olarak eklenir, göndermeden önce kapatılabilir.
+  son günlük kayıtları) varsayılan olarak eklenir, göndermeden önce kapatılabilir.
 
 ### Nasıl ölçer?
 
@@ -99,8 +98,8 @@ Paket mimariden bağımsızdır (`all`). `luci-base`, `ucode`, `ucode-mod-fs`,
 `--allow-untrusted` gerekir çünkü paket OpenWrt'nin resmî anahtarıyla imzalı
 değildir.
 
-Alternatif olarak LuCI'de **System → Software → Upload Package** ile de
-yükleyebilirsiniz. Kurulumdan sonra **Services → Speed History** menüsünde
+Alternatif olarak LuCI'de **Sistem → Yazılım → Paketi indir ve yükle** ile de
+yükleyebilirsiniz. Kurulumdan sonra **Hizmetler → Speed History** menüsünde
 görünür.
 
 ### Ayarlar (`/etc/config/speed_history`)
@@ -200,7 +199,7 @@ uci commit speed_history
   penceredeki *Gönderilecek tanılama bilgileri* bölümünden görebilir, tek
   tıkla kapatabilirsiniz. Tanılama; paket sürümünü, router modelini, OpenWrt
   sürümünü, ayarları, depolama/toplayıcı durumunu ve son Speed History
-  loglarını içerir. Şifre, token, cihaz adı veya istemci IP'si içermez.
+  günlük kayıtlarını içerir. Şifre, token, cihaz adı veya istemci IP'si içermez.
 - **Hesap gerekmez:** Mesajınız tarayıcıdan doğrudan depodaki
   [`feedback-worker/`](feedback-worker/) Cloudflare Worker'ına gider; Worker
   mesajı, tanılamayı ve görselleri Telegram botu üzerinden geliştiriciye
@@ -236,7 +235,7 @@ uci commit speed_history
 
 ### Kaldırma (iz bırakmadan)
 
-`System → Software` listesinden **Remove** ya da:
+`Sistem → Yazılım` listesinden **Kaldır** ya da:
 
 ```sh
 opkg remove luci-app-speed-history
@@ -287,6 +286,21 @@ lisanslıdır (`html-to-image.LICENSE.txt`).
 <a id="english" name="english"></a>
 
 **🇬🇧 English**
+
+**Speed History** is a small LuCI app for OpenWrt that shows, without running a
+speed test, **which hour of the day reached how many Mbps** on the WAN line and
+**how fast each LAN device got**. It samples WAN and per-IPv4 nftables counters
+every second and keeps a compact daily history on the router.
+
+- **.ipk** — OpenWrt 24.10 and older (`opkg`)
+- **.apk** — OpenWrt 25.12 and newer (`apk`)
+
+[![Download .ipk](https://img.shields.io/badge/Download-.ipk-f0a020?style=for-the-badge)](https://github.com/balyiyen/luci-app-speed-history/releases/latest/download/luci-app-speed-history.ipk)
+[![Download .apk](https://img.shields.io/badge/Download-.apk-27ae60?style=for-the-badge)](https://github.com/balyiyen/luci-app-speed-history/releases/latest/download/luci-app-speed-history.apk)
+
+![Speed History interface](docs/speed-history-en.jpg)
+
+<img src="docs/speed-history-mobile-en.jpg" width="260" alt="Speed History on mobile">
 
 ### What it does
 
@@ -450,7 +464,7 @@ uci commit speed_history
 
 ### Feedback
 
-![Feedback dialog](docs/speed-history-feedback.jpg)
+![Feedback dialog](docs/speed-history-feedback-en.jpg)
 
 - Press **💬 Feedback** at the bottom of the page to open the dialog. A
   screenshot of the page is prepared in the background just before the dialog
@@ -547,4 +561,4 @@ licensed too (`html-to-image.LICENSE.txt`).
 
 💬 [Telegram](https://t.me/yeb_dbm)
 
-> This project was built with vibecoding.
+> Vibecoding ile yapıldı · Built with vibecoding.

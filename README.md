@@ -52,7 +52,7 @@ geçmiş tutar.
   dakikada bir yazılır) veya **USB / harici** (varsayılan 10 dakika, 1–1440 dk
   ayarlanabilir) seçilebilir. USB depolama yoksa veya çıkarılırsa otomatik
   olarak RAM'e düşülür. Saklanan gün sayısı varsayılan 30'dur.
-- **Hafif:** Bağımsız çalışır; collectd / `luci-app-statistics` gerektirmez.
+- **Hafif:** Bağımsız çalışır, ek paket gerekmez.
 - **Güncelleme:** Sayfanın en altındaki butonla yeni sürüm denetlenir ve tek
   tıkla kurulur. İstenirse günde bir otomatik denetim yapılır.
 - **Geri bildirim:** Sayfanın altındaki **💬 Geri bildirim** butonuyla hesap
@@ -247,9 +247,6 @@ Servis durdurulur, `inet speed_history` nftables tablosu silinir;
 `/etc/config/speed_history`, `/etc/speed-history` verileri ve paket dosyaları
 kaldırılır. Güncellemelerde ayarlar ve geçmiş korunur.
 
-> Paket `luci-app-statistics` / collectd'den bağımsızdır; onu kurmaz ve mevcut
-> ayarlarına dokunmaz.
-
 ### Geliştirme
 
 Depo kökü bir OpenWrt feed'i olarak kullanılabilir:
@@ -328,7 +325,7 @@ every second and keeps a compact daily history on the router.
   or **USB / external** (default every 10 minutes, adjustable 1–1440 min). If
   no USB storage is present or it is removed, data automatically falls back to
   RAM. History is kept for 30 days by default.
-- **Lightweight:** Standalone; does not need collectd / `luci-app-statistics`.
+- **Lightweight:** Standalone; no extra packages needed.
 - **Updates:** The button at the bottom of the page checks for a new release
   and installs it in one click. A daily automatic check can be enabled too.
 - **Feedback:** The **💬 Feedback** button at the bottom of the page sends a
@@ -522,9 +519,6 @@ apk del luci-app-speed-history
 The service is stopped, the `inet speed_history` nftables table is removed, and
 `/etc/config/speed_history`, `/etc/speed-history` data and package files are
 deleted. Settings and history survive upgrades.
-
-> This package is independent of `luci-app-statistics` / collectd; it does not
-> install it or touch its configuration.
 
 ### Development
 

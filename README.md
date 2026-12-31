@@ -1,6 +1,6 @@
 # Speed History
 
-🇹🇷 [Türkçe](#türkçe) · 🇬🇧 [English](#english)
+🇹🇷 [Türkçe](#turkce) · 🇬🇧 [English](#english)
 
 [![build](https://github.com/balyiyen/luci-app-speed-history/actions/workflows/build.yml/badge.svg)](https://github.com/balyiyen/luci-app-speed-history/actions/workflows/build.yml)
 
@@ -9,13 +9,13 @@ speed test, **which hour of the day reached how many Mbps** on the WAN line and
 **how fast each LAN device got**. It samples WAN and per-IPv4 nftables counters
 every second and keeps a compact daily history on the router.
 
-### ⬇️ İndir / Download
+### ⬇️ Download
 
 [![.ipk](https://img.shields.io/badge/Download-.ipk-f0a020?style=for-the-badge)](https://github.com/balyiyen/luci-app-speed-history/releases/latest/download/luci-app-speed-history.ipk)
 [![.apk](https://img.shields.io/badge/Download-.apk-27ae60?style=for-the-badge)](https://github.com/balyiyen/luci-app-speed-history/releases/latest/download/luci-app-speed-history.apk)
 
-- **.ipk** — OpenWrt 24.10 and older / 24.10 ve öncesi (`opkg`)
-- **.apk** — OpenWrt 25.12 and newer / 25.12 ve sonrası (`apk`)
+- **.ipk** — OpenWrt 24.10 and older (`opkg`)
+- **.apk** — OpenWrt 25.12 and newer (`apk`)
 
 ![Speed History](docs/speed-history.jpg)
 
@@ -23,7 +23,9 @@ every second and keeps a compact daily history on the router.
 
 ---
 
-## Türkçe
+<a id="turkce" name="turkce"></a>
+
+**🇹🇷 Türkçe**
 
 ### Ne yapar?
 
@@ -170,8 +172,8 @@ uci commit speed_history
   `/tmp/speed-history/auto-update.ok`, sonuç günlüğü
   `/tmp/speed-history/auto-update.log` dosyasındadır. Sayfadaki **Otomatik
   güncelleme (günlük)** kutusuyla açılıp kapatılabilir.
-- Güncellemelerde `/etc/config/speed_history` ayarları ve geçmiş korunur. Depo
-  henüz yayınlanmadıysa ya da internet yoksa denetim sessizce başarısız olur,
+- Güncellemelerde `/etc/config/speed_history` ayarları ve geçmiş korunur.
+  İnternet yoksa ya da GitHub'a ulaşılamazsa denetim sessizce başarısız olur,
   mevcut sürüm çalışmaya devam eder.
 - **1.2.0 notu:** Ölçüm hatası düzeltildi ve veri şeması `v2` oldu. Eski
   sürümlerin hatalı `v1` gün dosyaları ilk kurulumda
@@ -179,7 +181,8 @@ uci commit speed_history
   ve yeni varsayılan depolama RAM olur.
 - **1.3.0 notu:** Anonim geri bildirim butonu eklendi (metin + ekran görüntüsü
   + isteğe bağlı görsel). Ekran görüntüsü için pakete [html-to-image](https://github.com/bubkoo/html-to-image)
-  (MIT) dahil edildi; paket boyutu bu yüzden ~150 KB'den ~540 KB'ye çıkar.
+  (MIT) dahil edildi; kurulu boyut bu yüzden ~150 KB'den ~540 KB'ye çıkar
+  (indirilen `.ipk` sıkıştırılmış olarak ~160 KB).
 - **1.4.0 notu:** Hat tavanı kullanımı kutusunda indirme ve yükleme yüzdeleri
   aynı kutuda ayrı ayrı gösterilir. Yükleme yüzdeleri artık hat hızı yerine
   görülen en yüksek yükleme hızına göre hesaplanır; saatlik bölüm başlığı ve
@@ -219,7 +222,7 @@ uci commit speed_history
   görünür.
 - Cihaz sayaçları yönlendirilen paketlerin `nftables` `forward` zincirinden
   geçmesine dayanır. **Yazılım/donanım flow offloading kapalı olmalıdır**
-  (OpenWrt varsayılanı kapalıdır). Açıksa toplam WAN hızı yine çalışır; cihaz
+  (OpenWrt varsayılanı kapalıdır). Açıksa WAN hızı yine çalışır; cihaz
   listesi eksik/boş kalabilir.
 - **Router'ın kendi trafiği** (güncellemeler, VPN, router üzerindeki indirmeler)
   yalnızca WAN hızında sayılır; cihaz listesinde görünmez.
@@ -281,7 +284,9 @@ lisanslıdır (`html-to-image.LICENSE.txt`).
 
 ---
 
-## English
+<a id="english" name="english"></a>
+
+**🇬🇧 English**
 
 ### What it does
 
@@ -426,17 +431,18 @@ uci commit speed_history
   daily check is stamped in `/tmp/speed-history/auto-update.ok` and logged to
   `/tmp/speed-history/auto-update.log`. The **Automatic updates (daily)** box
   on the page toggles it.
-- Upgrades keep `/etc/config/speed_history` settings and history. If the
-  repository is not published yet or there is no internet, the check fails
-  quietly and the current version keeps running.
+- Upgrades keep `/etc/config/speed_history` settings and history. If there is
+  no internet or GitHub cannot be reached, the check fails quietly and the
+  current version keeps running.
 - **1.2.0 note:** The measurement bug was fixed and the data schema is now
   `v2`. On the first install, invalid `v1` day files from older versions are
   moved to `/etc/speed-history/archive-1.1.0/`; history starts clean and the
   new default storage is RAM.
 - **1.3.0 note:** An anonymous feedback button was added (text + screenshot +
   optional image). [html-to-image](https://github.com/bubkoo/html-to-image)
-  (MIT) is bundled for the screenshot capture, so the package grows from about
-  150 KB to about 540 KB.
+  (MIT) is bundled for the screenshot capture, so the installed size grows from
+  about 150 KB to about 540 KB (the downloaded `.ipk` is about 160 KB
+  compressed).
 - **1.4.0 note:** The line cap usage box now shows download and upload
   percentages separately in the same box. Upload percentages are now based on
   the highest upload speed seen instead of the line speed; the hourly section
@@ -476,7 +482,7 @@ uci commit speed_history
   only.
 - Device counters rely on forwarded packets passing through the `nftables`
   `forward` chain. **Software/hardware flow offloading must be off** (the
-  OpenWrt default). With offloading enabled, total WAN speed still works but
+  OpenWrt default). With offloading enabled, WAN speed still works but
   the device list may be empty/incomplete.
 - **The router's own traffic** (updates, VPN, downloads on the router) is
   counted in the WAN speed only and does not appear in the device list.

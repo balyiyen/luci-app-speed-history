@@ -51,7 +51,7 @@ adresini `luci-app-speed-history/luasrc/controller/speed_history.lua` içindeki
 | `version`, `lang` | İsteğe bağlı başlık bilgisi |
 | `website` | Honeypot; doluysa istek sessizce yok sayılır |
 
-Saatte/dakikada IP başına 3 istek sınırı vardır (`wrangler.toml` içindeki
+Dakikada IP başına 3 istek sınırı vardır (`wrangler.toml` içindeki
 `RATE_LIMITER`). Başarılı yanıt `{"ok":true}`; hatalar `{"ok":false,"error":"..."}`
 biçimindedir. CORS tüm kaynaklara açıktır çünkü LuCI'ye LAN IP'si veya özel alan
 adıyla erişilebilir.
